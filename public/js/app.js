@@ -96,6 +96,14 @@
       .split(/(\s+|[-/])/g)
       .map((part) => {
         if (/^\s+$/.test(part) || part === "-" || part === "/") return part;
+        // Credentials / dotted initials (M.D., Ph.D.)
+        if (/^[A-Za-z](\.[A-Za-z])+\.?$/.test(part)) {
+          wordIndex++;
+          return part
+            .split(".")
+            .map((p) => (p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : ""))
+            .join(".");
+        }
         const lower = part.toLowerCase();
         const isFirst = wordIndex === 0;
         // Keep short all-caps tokens (Fr, BCG, MSH, MRN, …) unless they are small words (A, OF, …)
@@ -105,8 +113,14 @@
           return part;
         }
         wordIndex++;
-        if (!isFirst && TITLE_CASE_SMALL.has(lower)) return lower;
-        return lower.charAt(0).toUpperCase() + lower.slice(1);
+        // Capitalize first letter even when the token starts with "(" or similar
+        const letterIdx = part.search(/[A-Za-z]/);
+        if (letterIdx < 0) return part;
+        const core = part.slice(letterIdx);
+        const coreLower = core.toLowerCase();
+        if (!isFirst && letterIdx === 0 && TITLE_CASE_SMALL.has(coreLower)) return part.slice(0, letterIdx) + coreLower;
+        const cased = coreLower.charAt(0).toUpperCase() + coreLower.slice(1);
+        return part.slice(0, letterIdx) + cased;
       })
       .join("");
   }
@@ -464,6 +478,12 @@
     if (replaced !== null) return replaced;
     if (f[3] === "Date") return formatDateDisplay(raw);
     if (f[3] === "Time") return formatTimeDisplay(raw);
+    // Free-text / numeric answers keep author typing (no Title Case)
+    if (f[3] === "Text" || f[3] === "Numeric") {
+      if (f[1] === "CATH_01") return String(raw) + " Fr";
+      const skipUnit = !f[5] || f[5] === "count" || f[5] === "numeric";
+      return skipUnit ? String(raw) : String(raw) + " " + f[5];
+    }
     if (Array.isArray(raw)) return raw.map(displayOption).join(", ");
     if (f[1] === "CATH_01") return String(raw) + " Fr";
     const skipUnit = !f[5] || f[5] === "count" || f[5] === "numeric";
