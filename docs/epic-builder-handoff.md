@@ -22,39 +22,39 @@
 1. Land On **Select Procedures**: Show **Category Buttons Only** (One Button Per Category).
 2. Click A **Category** (e.g. Catheter) → **Launch Straight Into The SmartForm** For That Category (No Separate Intermediate Procedure Grid).
 3. **First SmartForm Question:** Pick The Individual Procedure In That Category (Toggle/Pill Choices).
-4. **Next (All Procedures):** **Procedure Staff and Setting** — Performed by, Assistant(s) (None / Other + Names), Date of Procedure, Time of Procedure, Location of Procedure (MSH / MSSN / MSW / Ambulatory / Other + Free Text).
-5. **Then:** Consent / Prep **CORE** Questions (Indication, Consent, Time-Out, Position, Preparation, Anesthesia, Antibiotics…), Then Procedure-Specific Fields. CORE Post-Procedure Fields Stay After Procedure-Specific Content. Cystostomy Uses Header / Sedation As Its Prep Block.
-6. Click Toggle/Pill Options; **My Note** Updates Immediately.
+4. **Next (All Procedures):** Staff / setting fields **with no standalone section header** (same pattern as Procedure name). Order: **Location of Procedure** (MSH / MSSN / MSW / Ambulatory / Other + Free Text) → **Performed by** → **Assistant(s)** (None / Other + Names) → **Date of Procedure** (native date selector) → **Time of Procedure** (native time selector).
+5. **Then:** **Consent** And **Time-Out** (Then Remaining CORE Prep Where Applicable), Then Procedure-Specific Fields. CORE Post-Procedure Fields Stay After Procedure-Specific Content. Cystostomy Uses Consent / Time-Out + Sedation (No Separate Date / Authorizing / Provider Header Row).
+6. Click Toggle/Pill Options; **My Note** Updates Immediately. Selecting **Other** Opens A Cascade Text Field; The Note Prints The Typed Value (**Never** The Word “Other”).
 
 ### My Note Format (Required)
 
 1. Title Line: **UROLOGY PROCEDURE NOTE** — Bold **And** Underlined.
-2. Immediate Header Lines (Not Nested Under A Section):  
-   `Patient Name: @NAME@` · `Date of Birth: @DOB@` · `MRN: @MRN@` · `Procedure: <selected>`  
-   Colon After Every Field Label.
-3. Each SmartForm **Section** Appears As A Bold Heading (Matching Form Sections).
+2. **Blank Line**, Then Header Lines (Not Nested Under A Section):  
+   `Patient Name: @NAME@` · `Date of Birth: @DOB@` · `MRN: @MRN@` · `Procedure: <selected>` · Then Staff / Setting Answers In The Same Header Style (Location / Performed by / Assistant(s) / Date / Time).  
+   Colon After Every Field Label. **Single-Paragraph Spacing** Between Lines.
+3. **Blank Line** Before Each Standalone Subsection Header. Each SmartForm **Section** Appears As A Bold Heading (Matching Form Sections).
 4. Under Each Section, Indented Lines: **Field:** (Bold, With Colon) + Answer (Non-Bold). No Italics In The Mock UI Or Note.
 
 Example Shape:
 
 ```
 UROLOGY PROCEDURE NOTE
+
 Patient Name: @NAME@
 Date of Birth: @DOB@
 MRN: @MRN@
 Procedure: Cystostomy
+Location of Procedure: MSH
+Performed by: Michael Gorin, M.D.
+Assistant(s): None
+Date of Procedure: 12/12/2026
+Time of Procedure: 09:30
 
-Procedure Staff and Setting
-  Performed by: Michael Gorin, M.D.
-  Assistant(s): None
-  Date of Procedure: 12/12/2026
-  …
-
-Procedure Preparation and Outcome
+Consent and Time-Out
   Consent: Written
-  …
+  Time-Out: Performed
 
-Procedure Details
+Sedation
   Sedation Type: Moderate Sedation
 ```
 
@@ -68,7 +68,7 @@ Mock Uses The **12** Categories Already Present On Procedures In `PROC_DOC_DATA`
 
 | # | Category | Example Procedures |
 |---|----------|-------------------|
-| 1 | Catheter | Cystostomy, Urethral Catheter Insertion / Exchange / Removal, … |
+| 1 | Catheter | Cystostomy, Urethral Catheter Insertion / Exchange / Removal, Bladder Instillation (Non-Onc), … |
 | 2 | Endoscopy | Flexible / Rigid Cystoscopy, Stent Removal, Bladder Biopsy, … |
 | 3 | Urethra | Dilation, Meatal Dilation, Meatotomy |
 | 4 | Voiding | PVR, Uroflow, Urodynamics, … |
@@ -97,11 +97,11 @@ Mock Uses The **12** Categories Already Present On Procedures In `PROC_DOC_DATA`
 
 ### Featured: Cystostomy (`CYSST`) — Verbatim From Proc Doc Video
 
-Modules: `HDR` · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (Self-Contained Epic Template; Other Procedures Still Use CORE / CATH / URINE Libraries)
+Modules: `CORE` (Consent + Time-Out Only) · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (Self-Contained Epic Template; Other Procedures Still Use Full CORE / CATH / URINE Libraries). **Do Not** Add Separate Date / Authorizing / Provider Header Fields — Covered By Shared Staff / Setting.
 
 | UI Section | Field ID | Label | Control | Options (Verbatim Data) | Epic Mapping Notes |
 |------------|----------|-------|---------|-------------------------|--------------------|
-| Header | HDR_01–03 | Date / Authorizing / Provider | Text + Lookup | — | Calendar / Clock + Magnifying-Glass Lookups In Epic |
+| Consent and Time-Out | CORE_02–03 | Consent / Time-Out | Single Toggle | Written… / Performed… | After Staff / Setting On Every Procedure |
 | Sedation | SED_01 | Sedation Type | Single Toggle | None / Anxiolysis / Moderate Sedation / Deep | My Note Field Line Under Sedation Section |
 | Sedation | SED_02 | Anesthesia | Single Toggle | None / General | |
 | Sedation | SED_03 | Local Anesthetic | Single Toggle | None / Topical Application / Local Infiltration | |
@@ -120,8 +120,8 @@ Modules: `HDR` · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (Self-Cont
 
 | Module | Section Title In Mock | Typical Fields |
 |--------|----------------------|----------------|
-| META (All Procedures) | Procedure Staff and Setting | Performed by; Assistant(s) (None / Other + Names); Date of Procedure; Time of Procedure; Location of Procedure (MSH / MSSN / MSW / Ambulatory / Other + Free Text) |
-| CORE (Prep First) | Procedure Preparation and Outcome | Indication, Consent, Time-Out, Position, Prep, Anesthesia, Antibiotics |
+| META (All Procedures) | *(No Section Header — Header-Style Lines)* | Location → Performed by → Assistant(s) (None / Other + Names); Native Date / Time Selectors; Other Cascades Never Print “Other” |
+| CORE (Prep First) | Procedure Preparation and Outcome | Indication, Consent, Time-Out, Position, Prep, Anesthesia, Antibiotics (Cystostomy: Consent + Time-Out Only) |
 | CORE (Post Last) | Post-Procedure Details | Completion, Tolerance, Complications, Specimens, Instructions, Follow-Up |
 | CATH | Catheter Characteristics and Placement | Size, Material, Tip, Lumens, Difficulty, Attempts, Outcome, Balloon, Securement, Drainage |
 | URINE | Urine Findings | Return, Volume, Color, Clarity, Contents, Testing |
@@ -163,7 +163,7 @@ CSV Columns: `id, createdAt, updatedAt, author, procedureCode, procedureName, se
 1. **SmartForm / Proc Doc Template Per Procedure** Composed From Shared Blocks (CORE / CATH / URINE / …) Rather Than One Monolithic Form.
 2. **Macro / SmartText:** Wire Toggles To Append Sectioned, Bold-Label Prose Into The Note (Right Pane Behavior). Prefer Epic-Native Note Generation Over Free-Text Only. Lead With Bold+Underlined **UROLOGY PROCEDURE NOTE**, Then `Patient Name: @NAME@` / `Date of Birth: @DOB@` / `MRN: @MRN@` / `Procedure: …`, Then Sections With **Field:** Answer Lines.
 3. **Required Indicators:** Providers + Diagnosis Red Dots In Left Nav — Wire To Real Required Documentation Checks.
-4. **Authorizing Provider / Date-Time:** Video Shows Lookup + Calendar / Clock; Mock Uses Plain Text Where Clinical Demo Had Free Text — Add Epic Lookup Components In Build.
+4. **Date / Time:** Mock Uses Native Date / Time Selectors On Staff / Setting (And Other Clock Fields Such As Phenylephrine Administration Time). Epic Should Use Calendar / Clock Controls.
 5. **Cystostomy First:** Use Video Walkthrough As Acceptance Criteria For Look-And-Feel And Click → Note Latency.
 6. **Do Not** Ship The Web Sticky-Note Layer In Epic; Use It Only For Gathering Change Requests During Mock Review (`/review`).
 
@@ -190,5 +190,5 @@ Deployed With `wrangler Deploy` After Device OAuth (`michaelagorin@gmail.com`). 
 1. Epic Shows ~**16** Category Buttons; SmartForm Data Has **12**. Which Additional Categories (If Any) Should We Add?
 2. Confirm **Cystostomy** Field Set Vs Shared CORE+CATH Library For Other Catheter Procedures — Trim For Go-Live?
 3. CPT / Charge Capture: Mock “View Charges” Is Placeholder — Which Procedures Need Linked Charges?
-4. Any Procedures To **Exclude** From Phase 1 Epic Build?
+4. Any Procedures To **Exclude** From Phase 1 Epic Build? (Five Sticky Notes On Catheter **Procedure** Pick Say Only “Remove This Procedure” With No Per-Option Target — Confirm Which Five.)
 5. Who Is The Epic Builder Contact, And Should Sticky-Note Review Stay Open During Build Or Freeze After Sign-Off?
