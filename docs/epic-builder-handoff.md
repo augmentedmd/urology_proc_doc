@@ -1,135 +1,181 @@
-# Epic builder handoff — Urology Proc Doc SmartForm
+# Epic Builder Handoff — Urology Proc Doc SmartForm
 
-**Audience:** Epic builder implementing Urology Procedure Documentation  
-**Source mock:** Cloudflare Workers app in repo `urology_proc_doc` (`public/` + `src/`)  
-**Clinical content basis:** Interactive Urology SmartForm demo HTML (65 procedures + shared modules)  
-**Visual basis:** Cystostomy Proc Doc review video + style brief
+**Audience:** Epic Builder Implementing Urology Procedure Documentation  
+**Source Mock:** Cloudflare Workers App In Repo `urology_proc_doc` (`public/` + `src/`)  
+**Clinical Content Basis:** Interactive Urology SmartForm Demo HTML (65 Procedures + Shared Modules)  
+**Visual Basis:** Cystostomy Proc Doc Review Video + Style Brief
 
 ---
 
-## 1. Screen map (match the mock)
+## 1. Screen Map (Match The Mock)
 
-### Layout — three panes
+### Layout — Three Panes
 
-| Pane | Epic analogue | Contents |
+| Pane | Epic Analogue | Contents |
 |------|---------------|----------|
-| **Left** | Patient / activity context | Demo patient demographics; chart links (Procedures / Providers / Diagnosis with red required dots); searchable procedure list |
-| **Center** | NoteWriter | **Category buttons** → procedure list within category → documentation form |
-| **Right** | Create Note / **My Note** | Live prose preview generated from form clicks |
+| **Left** | Patient / Activity Context | Demo Patient Demographics; Chart Links (Procedures / Providers / Diagnosis With Red Required Dots); Searchable Category / Procedure List |
+| **Center** | NoteWriter | **Category Buttons** → SmartForm (Procedure Pick First) |
+| **Right** | Create Note / **My Note** | Live Prose Preview Generated From Form Clicks |
 
-### Workflow (Epic Proc Doc — Michael UX correction)
+### Workflow (Epic Proc Doc — Michael UX)
 
-1. Land on **Select Procedures**: show **category buttons only** (one button per category — not a flat grid of every procedure).
-2. Click a **category** (e.g. Catheter) → show **exact procedures** in that category.
-3. Click the **procedure** (e.g. Cystostomy) → load the documentation form; fields cascade from that procedure’s module list.
-4. Click toggle/pill options; **My Note** updates immediately (e.g. `Sedation type: Moderate sedation`).
+1. Land On **Select Procedures**: Show **Category Buttons Only** (One Button Per Category).
+2. Click A **Category** (e.g. Catheter) → **Launch Straight Into The SmartForm** For That Category (No Separate Intermediate Procedure Grid).
+3. **First SmartForm Question:** Pick The Individual Procedure In That Category (Toggle/Pill Choices).
+4. **Next:** Always Ask Consent / Prep And Similar **CORE Prep** Questions First (Indication, Consent, Time-Out, Position, Preparation, Anesthesia, Antibiotics…), Then Procedure-Specific Fields. CORE Post-Procedure Fields Stay After Procedure-Specific Content. Cystostomy Uses Header / Sedation As Its Prep Block.
+5. Click Toggle/Pill Options; **My Note** Updates Immediately.
 
-### Category list (from SmartForm data — source of truth)
+### My Note Format (Required)
 
-Mock uses the **12** categories already present on procedures in `PROC_DOC_DATA` (not invented). Michael referenced ~16 Epic buttons; confirm whether Epic has additional categories to add beyond this set:
+1. Title Line: **UROLOGY PROCEDURE NOTE** — Bold **And** Underlined.
+2. Each SmartForm **Section** Appears As A Bold Heading (Matching Form Sections).
+3. Under Each Section, Indented Lines: **Field** (Bold) + Answer (Non-Bold). Clear Hierarchy.
 
-| # | Category | Example procedures |
+Example Shape:
+
+```
+UROLOGY PROCEDURE NOTE
+
+Procedure Selection
+  Procedure Cystostomy
+
+Procedure Preparation And Outcome
+  Consent Written
+  …
+
+Procedure Details
+  Sedation Type Moderate Sedation
+```
+
+### Title Case
+
+Use **Title Case** Throughout UI Labels, Buttons, Sections, And Note Headings / Fields (Mock Applies Display-Time Title Case).
+
+### Category List (From SmartForm Data — Source Of Truth)
+
+Mock Uses The **12** Categories Already Present On Procedures In `PROC_DOC_DATA` (Not Invented). Michael Referenced ~16 Epic Buttons; Confirm Whether Epic Has Additional Categories Beyond This Set:
+
+| # | Category | Example Procedures |
 |---|----------|-------------------|
-| 1 | Catheter | Cystostomy, urethral catheter insertion/exchange/removal, … |
-| 2 | Endoscopy | Flexible/rigid cystoscopy, stent removal, bladder biopsy, … |
-| 3 | Urethra | Dilation, meatal dilation, meatotomy |
-| 4 | Voiding | PVR, uroflow, urodynamics, … |
-| 5 | Ultrasound | Renal, bladder, TRUS, scrotal, penile Doppler |
-| 6 | Prostate | Biopsy variants, fiducials, spacer |
-| 7 | BPH | PUL, water vapor, temporary implant |
-| 8 | Reproductive | Vasectomy, circumcision, hydrocele aspiration, … |
-| 9 | Sexual medicine | ICI teaching, priapism, Peyronie injection, … |
-| 10 | Oncology | BCG, intravesical chemo, ADT |
-| 11 | Functional | PTNS, SNM, pessary, bulking |
-| 12 | Minor procedures | Skin lesion biopsy, wart treatment, I&D, suture removal, … |
+| 1 | Catheter | Cystostomy, Urethral Catheter Insertion / Exchange / Removal, … |
+| 2 | Endoscopy | Flexible / Rigid Cystoscopy, Stent Removal, Bladder Biopsy, … |
+| 3 | Urethra | Dilation, Meatal Dilation, Meatotomy |
+| 4 | Voiding | PVR, Uroflow, Urodynamics, … |
+| 5 | Ultrasound | Renal, Bladder, TRUS, Scrotal, Penile Doppler |
+| 6 | Prostate | Biopsy Variants, Fiducials, Spacer |
+| 7 | BPH | PUL, Water Vapor, Temporary Implant |
+| 8 | Reproductive | Vasectomy, Circumcision, Hydrocele Aspiration, … |
+| 9 | Sexual Medicine | ICI Teaching, Priapism, Peyronie Injection, … |
+| 10 | Oncology | BCG, Intravesical Chemo, ADT |
+| 11 | Functional | PTNS, SNM, Pessary, Bulking |
+| 12 | Minor Procedures | Skin Lesion Biopsy, Wart Treatment, I&D, Suture Removal, … |
 
-### Chrome details to preserve
+### Chrome Details To Preserve
 
-- Compact Segoe UI / Tahoma / Arial (~11–13px body, ~14–16px titles)
-- App background `#F0F4F8`, panels `#FFFFFF`, borders `#C0C8D0`, accent `#005A9C`
-- Selected toggles: solid `#005A9C` fill + white text (video)
-- Top tab underline for active workspace tab
-- Action bar: View Charges / Providers / Surveys (placeholders in mock)
-- Extreme density; labels left, controls inline to the right
-- Sticky notes in the web mock are **tester overlay only** — do not build into Epic
+- Compact Segoe UI / Tahoma / Arial (~11–13px Body, ~14–16px Titles)
+- App Background `#F0F4F8`, Panels `#FFFFFF`, Borders `#C0C8D0`, Accent `#005A9C`
+- Selected Toggles: Solid `#005A9C` Fill + White Text
+- Top Tab Underline For Active Workspace Tab
+- Action Bar: View Charges / Providers / Surveys (Placeholders In Mock)
+- Extreme Density; Labels Left, Controls Inline To The Right
+- Sticky Notes In The Web Mock Are **Tester Overlay Only** — Do Not Build Into Epic
 
 ---
 
-## 2. Field inventory (builder mapping)
+## 2. Field Inventory (Builder Mapping)
 
-### Featured: Cystostomy (`CYSST`) — verbatim from Proc Doc video
+### Featured: Cystostomy (`CYSST`) — Verbatim From Proc Doc Video
 
-Modules: `HDR` · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (self-contained Epic template; other procedures still use CORE/CATH/URINE libraries)
+Modules: `HDR` · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (Self-Contained Epic Template; Other Procedures Still Use CORE / CATH / URINE Libraries)
 
-| UI section | Field ID | Label | Control | Options (verbatim) | Epic mapping notes |
-|------------|----------|-------|---------|-------------------|--------------------|
-| Header | HDR_01–03 | Date / Authorizing / Provider | Text + lookup | — | Calendar/clock + magnifying-glass lookups in Epic |
-| Sedation | SED_01 | Sedation type | Single toggle | none / anxiolysis / **moderate sedation** / deep | My Note: `Sedation type: Moderate sedation` |
-| Sedation | SED_02 | Anesthesia | Single toggle | none / general | |
-| Sedation | SED_03 | Local anesthetic | Single toggle | none / topical application / local infiltration | |
-| Procedure details | DET_01 | Complexity | Single toggle | simple / complex | Video walkthrough used both |
-| Procedure details | DET_02 | Catheter type | Single toggle | Foley / pediatric feeding tube / Robinson | Video: Foley |
-| Procedure details | DET_03 | Catheter size | Single toggle | 6 Fr … **24 Fr** | |
-| Procedure details | DET_04 | Ultrasound used? | Single toggle | yes / no | |
-| Procedure details | DET_05 | Attempts | Single toggle | 1 / 2 / 3 / 4 / 5 or more | Not free numeric |
-| Procedure details | DET_06 | Urine characteristics | **Multi** toggle (2 rows in Epic) | blood-tinged / clear / **dark** / mildly cloudy / bloody / **cloudy** / foul-smelling / yellow | Multi-select |
-| Post-procedure details | POST_01 | Completion | Single toggle | tolerated well… / tolerated with difficulty / terminated (clinical / **patient request** / elective) | |
-| Comments | COM_01 | Comments | Text area | — | |
+| UI Section | Field ID | Label | Control | Options (Verbatim Data) | Epic Mapping Notes |
+|------------|----------|-------|---------|-------------------------|--------------------|
+| Header | HDR_01–03 | Date / Authorizing / Provider | Text + Lookup | — | Calendar / Clock + Magnifying-Glass Lookups In Epic |
+| Sedation | SED_01 | Sedation Type | Single Toggle | None / Anxiolysis / Moderate Sedation / Deep | My Note Field Line Under Sedation Section |
+| Sedation | SED_02 | Anesthesia | Single Toggle | None / General | |
+| Sedation | SED_03 | Local Anesthetic | Single Toggle | None / Topical Application / Local Infiltration | |
+| Procedure Details | DET_01 | Complexity | Single Toggle | Simple / Complex | |
+| Procedure Details | DET_02 | Catheter Type | Single Toggle | Foley / Pediatric Feeding Tube / Robinson | |
+| Procedure Details | DET_03 | Catheter Size | Single Toggle | 6 Fr … 24 Fr | |
+| Procedure Details | DET_04 | Ultrasound Used? | Single Toggle | Yes / No | |
+| Procedure Details | DET_05 | Attempts | Single Toggle | 1 / 2 / 3 / 4 / 5 Or More | Not Free Numeric |
+| Procedure Details | DET_06 | Urine Characteristics | **Multi** Toggle | Blood-Tinged / Clear / Dark / Mildly Cloudy / Bloody / Cloudy / Foul-Smelling / Yellow | Multi-Select |
+| Post-Procedure Details | POST_01 | Completion | Single Toggle | Tolerated Well… / Tolerated With Difficulty / Terminated (…) | |
+| Comments | COM_01 | Comments | Text Area | — | |
 
-**Selected toggle chrome (from video):** solid medium-dark blue (`#005A9C`) fill + white text (not soft blue).
+**Selected Toggle Chrome:** Solid Medium-Dark Blue (`#005A9C`) Fill + White Text.
 
-### Shared modules (all procedures)
+### Shared Modules (All Procedures)
 
-| Module | Section title in mock | Typical fields |
+| Module | Section Title In Mock | Typical Fields |
 |--------|----------------------|----------------|
-| CORE | Procedure preparation and outcome / Post-procedure details | Indication, consent, time-out, position, prep, anesthesia, antibiotics, completion, tolerance, complications, specimens, instructions, follow-up |
-| CATH | Catheter characteristics and placement | Size, material, tip, lumens, difficulty, attempts, outcome, balloon, securement, drainage |
-| URINE | Urine findings | Return, volume, color, clarity, contents, testing |
-| SCOPE | Cystoscopic findings | Urethra/prostate/bladder/lesion findings |
-| FLOW / IMAGE / DRUG / LESION | As named | Procedure-specific |
+| CORE (Prep First) | Procedure Preparation And Outcome | Indication, Consent, Time-Out, Position, Prep, Anesthesia, Antibiotics |
+| CORE (Post Last) | Post-Procedure Details | Completion, Tolerance, Complications, Specimens, Instructions, Follow-Up |
+| CATH | Catheter Characteristics And Placement | Size, Material, Tip, Lumens, Difficulty, Attempts, Outcome, Balloon, Securement, Drainage |
+| URINE | Urine Findings | Return, Volume, Color, Clarity, Contents, Testing |
+| SCOPE | Cystoscopic Findings | Urethra / Prostate / Bladder / Lesion Findings |
+| FLOW / IMAGE / DRUG / LESION | As Named | Procedure-Specific |
 
-**Control types in data model**
+**Control Types In Data Model**
 
-- `Single-select` → Epic toggle/pill button group (radio behavior; click again clears in mock)
-- `Multi-select` → same visual toggles, multi-value (no visual distinction until used — Epic quirk)
-- `Text` / `Numeric` → short inputs (lookup/calendar icons optional in Epic)
+- `Single-select` → Epic Toggle / Pill Button Group (Radio Behavior; Click Again Clears In Mock)
+- `Multi-select` → Same Visual Toggles, Multi-Value
+- `Text` / `Numeric` → Short Inputs (Lookup / Calendar Icons Optional In Epic)
 
-**Conditional visibility** is encoded per field (`When module active`, `Successful`, `Urine returned`, etc.). Rebuild equivalent show/hide rules in SmartForms / LPAs.
+**Conditional Visibility** Is Encoded Per Field. Rebuild Equivalent Show / Hide Rules In SmartForms / LPAs.
 
-**Repeat groups:** fields with rule `Repeat per …` support “+ Add another” (e.g. lesions).
+**Repeat Groups:** Fields With Rule `Repeat Per …` Support “+ Add Another”.
 
-Full tuples live in `public/js/data.js` (`PROC_DOC_DATA.p` procedures, `.f` fields).
+Full Tuples Live In `public/js/data.js` (`PROC_DOC_DATA.p` Procedures, `.f` Fields).
 
-### Procedure catalog
+### Procedure Catalog
 
-**66** procedures (including featured Cystostomy) under the **12 categories** above. Form questions are procedure-specific (modules on each procedure row in `data.js`), cascading only after the procedure is chosen.
-
----
-
-## 3. Epic-mapping notes
-
-1. **SmartForm / Proc Doc template per procedure** composed from shared blocks (CORE/CATH/URINE/…) rather than one monolithic form.
-2. **Macro / SmartText:** wire toggles to append labeled prose into the note (right pane behavior). Prefer Epic-native note generation over free-text only.
-3. **Required indicators:** Providers + Diagnosis red dots in left nav — wire to real required documentation checks.
-4. **Authorizing provider / date-time:** video shows lookup + calendar/clock; mock uses plain text where clinical demo had free text — add Epic lookup components in build.
-5. **Cystostomy first:** use video walkthrough as acceptance criteria for look-and-feel and click→note latency.
-6. **Do not** ship the web sticky-note layer in Epic; use it only for gathering change requests during mock review (`/review.html`).
+**66** Procedures (Including Featured Cystostomy) Under The **12 Categories** Above. Form Questions Cascade After The Procedure Is Chosen As The First SmartForm Answer.
 
 ---
 
-## 4. Deploy / open the mock
+## 3. Sticky Note Feedback Log (Mock Only — Not For Epic)
+
+- Stickies **Must Attach To A Specific Form Element** (`fieldId` / Field Label). Free-Float-Only Placement Is Rejected.
+- Log Captures: Element / Field, Author, Timestamp, Comment (Plus Procedure + Section Context).
+- **Download CSV:** `/api/notes.csv` (Also Linked From Mock Toolbar And `/review`).
+- **Re-Upload CSV:** `/review` → Upload CSV (Optional “Replace All Existing”) Posts To `/api/notes/import` So Michael Can Edit Offline And Push Changes Back.
+
+CSV Columns: `id, createdAt, updatedAt, author, procedureCode, procedureName, section, fieldId, fieldLabel, comment, xPct, yPct, pane, clientId` (`fieldId` + `comment` Required).
+
+---
+
+## 4. Epic-Mapping Notes
+
+1. **SmartForm / Proc Doc Template Per Procedure** Composed From Shared Blocks (CORE / CATH / URINE / …) Rather Than One Monolithic Form.
+2. **Macro / SmartText:** Wire Toggles To Append Sectioned, Bold-Label Prose Into The Note (Right Pane Behavior). Prefer Epic-Native Note Generation Over Free-Text Only. Lead With Bold+Underlined **UROLOGY PROCEDURE NOTE**.
+3. **Required Indicators:** Providers + Diagnosis Red Dots In Left Nav — Wire To Real Required Documentation Checks.
+4. **Authorizing Provider / Date-Time:** Video Shows Lookup + Calendar / Clock; Mock Uses Plain Text Where Clinical Demo Had Free Text — Add Epic Lookup Components In Build.
+5. **Cystostomy First:** Use Video Walkthrough As Acceptance Criteria For Look-And-Feel And Click → Note Latency.
+6. **Do Not** Ship The Web Sticky-Note Layer In Epic; Use It Only For Gathering Change Requests During Mock Review (`/review`).
+
+---
+
+## 5. Deploy / Open The Mock
 
 Repo: `urology_proc_doc`  
-Local: `npm install && npm run dev` → `/` and `/review.html`  
-Hosting: Cloudflare Workers + assets + KV — see repo `docs/deploy.md`.
+Local: `npm Install && Npm Run Dev` → `/` And `/review.html`  
+Hosting: Cloudflare Workers + Assets + KV — See Repo `docs/deploy.md`.
+
+**Live Mock (Cloudflare Workers — Michael’s Account):**  
+- App: https://urology-proc-doc.michaelagorin.workers.dev/  
+- Review: https://urology-proc-doc.michaelagorin.workers.dev/review  
+- Sticky CSV Download: https://urology-proc-doc.michaelagorin.workers.dev/api/notes.csv  
+- Health: https://urology-proc-doc.michaelagorin.workers.dev/api/health  
+
+Deployed With `wrangler Deploy` After Device OAuth (`michaelagorin@gmail.com`). Bound To KV `NOTES` (`3d2703d9f0634f68b506dc3b9a001b7c`). Redeploy: `Npm Run Deploy` From Repo Root.
 
 ---
 
-## 5. Open questions for Michael
+## 6. Open Questions For Michael
 
-1. Epic shows ~**16** category buttons; SmartForm data has **12**. Which additional categories (if any) should we add?
-2. Confirm **Cystostomy** field set vs shared CORE+CATH library for other catheter procedures — trim for go-live?
-3. Should **My Note** use sentence macros (UCIN sample prose) everywhere, or label:value lines only?
-4. CPT / charge capture: mock “View Charges” is placeholder — which procedures need linked charges?
-5. Any procedures to **exclude** from phase 1 Epic build?
-6. Who is the Epic builder contact, and should sticky-note review stay open during build or freeze after sign-off?
+1. Epic Shows ~**16** Category Buttons; SmartForm Data Has **12**. Which Additional Categories (If Any) Should We Add?
+2. Confirm **Cystostomy** Field Set Vs Shared CORE+CATH Library For Other Catheter Procedures — Trim For Go-Live?
+3. CPT / Charge Capture: Mock “View Charges” Is Placeholder — Which Procedures Need Linked Charges?
+4. Any Procedures To **Exclude** From Phase 1 Epic Build?
+5. Who Is The Epic Builder Contact, And Should Sticky-Note Review Stay Open During Build Or Freeze After Sign-Off?

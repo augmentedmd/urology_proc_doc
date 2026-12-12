@@ -4,32 +4,57 @@
   if (!D) throw new Error("PROC_DOC_DATA missing");
 
   const SECTION_NAMES = {
-    HDR: "Procedure header",
+    HDR: "Procedure Header",
     SEDATION: "Sedation",
-    PROCDET: "Procedure details",
-    POSTPROC: "Post-procedure details",
+    PROCDET: "Procedure Details",
+    POSTPROC: "Post-Procedure Details",
     COMMENTS: "Comments",
-    CYSST: "Procedure details",
-    CORE: "Procedure preparation and outcome",
-    CATH: "Catheter characteristics and placement",
-    URINE: "Urine findings",
-    SCOPE: "Cystoscopic findings",
-    FLOW: "Flow measurements",
-    IMAGE: "Imaging documentation",
-    DRUG: "Medication administration",
-    LESION: "Lesion characterization",
+    CYSST: "Procedure Details",
+    CORE: "Procedure Preparation And Outcome",
+    CATH: "Catheter Characteristics And Placement",
+    URINE: "Urine Findings",
+    SCOPE: "Cystoscopic Findings",
+    FLOW: "Flow Measurements",
+    IMAGE: "Imaging Documentation",
+    DRUG: "Medication Administration",
+    LESION: "Lesion Characterization",
+    PICK: "Procedure Selection",
   };
 
   const POST_CORE_KEYS = new Set([
     "CORE_10", "CORE_11", "CORE_12", "CORE_13", "CORE_14", "CORE_15", "CORE_16", "CORE_17", "CORE_18",
   ]);
 
+  /** Modules treated as prep / consent before procedure-specific content */
+  const PREP_FIRST = ["HDR", "SEDATION", "CORE"];
+
   const $ = (id) => document.getElementById(id);
   let proc = null;
   let selectedCat = null;
   let v = {};
   let counts = {};
-  let view = "categories"; // categories | procedures | form
+  let view = "categories"; // categories | form
+
+  function titleCase(str) {
+    const s = String(str ?? "").trim();
+    if (!s) return "";
+    return s
+      .split(/(\s+|[-/])/g)
+      .map((part) => {
+        if (/^\s+$/.test(part) || part === "-" || part === "/") return part;
+        if (/^[A-Z0-9]+$/.test(part) && part.length <= 5) return part; // Fr, BCG, CPT-ish
+        return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+      })
+      .join("");
+  }
+
+  function titleCaseLabel(str) {
+    const s = String(str ?? "").trim();
+    if (!s) return "";
+    // Preserve trailing ? and keep short all-caps tokens
+    const m = s.match(/^(.*?)([?!.]*)$/);
+    return titleCase(m[1]) + (m[2] || "");
+  }
 
   /** Stable category order from SmartForm data (12 cats; Epic video ~16 — ask Michael if more needed). */
   function categoryList() {
@@ -60,7 +85,7 @@
   const has = (k, x) => (Array.isArray(v[k]) ? v[k].includes(x) : v[k] === x);
   const filled = (k) => (Array.isArray(v[k]) ? v[k].length > 0 : v[k] !== undefined && v[k] !== "");
   const active = () => (proc ? proc[4].split(";").map((s) => s.trim()) : []);
-  const fields = () => D.f.filter((f) => active().includes(f[0]));
+  const fields = () => (proc ? D.f.filter((f) => active().includes(f[0])) : []);
   const group = (f) => (f[7].startsWith("Repeat per ") ? f[0] + "|" + f[7] : null);
   const key = (f, i = 0) => f[1] + (group(f) ? "__" + i : "");
 
@@ -73,6 +98,7 @@
   }
 
   function visible(f) {
+    if (!proc) return false;
     const [m, k, , , , , , c] = f;
     const success = has("CATH_11", "Successful");
     const ind =
@@ -150,85 +176,130 @@
     }
   }
 
+  function displayOption(o) {
+    return titleCaseLabel(o);
+  }
+
   function control(f, i = 0) {
     const [, id, label, type, opts, unit] = f;
     const k = key(f, i);
+    const displayLabel = titleCaseLabel(label);
     let options = opts ? opts.split("/") : [];
     if (id === "CATH_01") options = ["8", "10", "12", "14", "16", "18", "20", "22", "24", "26", "28"];
     const body = options.length
       ? `<div class="choices">${options
           .map(
             (o) =>
-              `<button type="button" class="toggle ${has(k, o) ? "active" : ""}" data-key="${esc(k)}" data-value="${esc(o)}" data-multi="${type === "Multi-select"}" aria-pressed="${has(k, o)}">${esc(o)}</button>`
+              `<button type="button" class="toggle ${has(k, o) ? "active" : ""}" data-key="${esc(k)}" data-value="${esc(o)}" data-multi="${type === "Multi-select"}" aria-pressed="${has(k, o)}">${esc(displayOption(o))}</button>`
           )
           .join("")}</div>`
-      : `<input aria-label="${esc(label)}" data-input="${esc(k)}" type="${type === "Numeric" ? "number" : "text"}" ${type === "Numeric" ? 'step="any"' : ""} value="${esc(v[k] ?? "")}" placeholder="${esc(unit || "Enter details")}">`;
-    return `<div class="field" data-field-id="${esc(id)}" data-field-label="${esc(label)}"><span class="label">${esc(label)}${unit ? ` <span class="unit">(${esc(unit)})</span>` : ""}</span>${body}</div>`;
+      : `<input aria-label="${esc(displayLabel)}" data-input="${esc(k)}" type="${type === "Numeric" ? "number" : "text"}" ${type === "Numeric" ? 'step="any"' : ""} value="${esc(v[k] ?? "")}" placeholder="${esc(titleCaseLabel(unit) || "Enter Details")}">`;
+    return `<div class="field" data-field-id="${esc(id)}" data-field-label="${esc(displayLabel)}"><span class="label">${esc(displayLabel)}${unit ? ` <span class="unit">(${esc(unit)})</span>` : ""}</span>${body}</div>`;
   }
 
   function sectionTitle(mod, forPost) {
-    if (mod === "CORE" && forPost) return "Post-procedure details";
-    if (mod === "CYSST") return "Procedure details";
-    return SECTION_NAMES[mod] || "Procedure-specific details";
+    if (mod === "CORE" && forPost) return "Post-Procedure Details";
+    if (mod === "CORE" && !forPost) return "Procedure Preparation And Outcome";
+    if (mod === "CYSST") return "Procedure Details";
+    return SECTION_NAMES[mod] || "Procedure-Specific Details";
   }
 
-  function renderForm() {
-    if (!proc) return;
-    $("form-title").textContent = proc[2];
-    $("form-meta").textContent = `${proc[1]} · ${proc[0]} · Draft SmartForm`;
-    $("form-spec").textContent = proc[6] || "";
-    $("btn-sample").hidden = proc[0] !== "UCIN" && proc[0] !== "CYSST";
-    $("action-title").textContent = proc[2].toUpperCase();
+  function renderProcedurePickSection() {
+    if (!selectedCat) return "";
+    const list = procsInCategory(selectedCat);
+    const selectedCode = proc?.[0] || v.PROC_PICK || "";
+    const choices = list
+      .map((p) => {
+        const activePick = selectedCode === p[0];
+        return `<button type="button" class="toggle ${activePick ? "active" : ""}" data-proc-pick="${esc(p[0])}" aria-pressed="${activePick}">${esc(titleCaseLabel(p[2]))}</button>`;
+      })
+      .join("");
+    return `<section class="section" data-section="Procedure Selection"><h3>Procedure Selection</h3>
+      <div class="field" data-field-id="PROC_PICK" data-field-label="Procedure">
+        <span class="label">Procedure</span>
+        <div class="choices">${choices}</div>
+      </div>
+    </section>`;
+  }
 
+  function moduleOrder() {
     const epicOrder = ["HDR", "SEDATION", "PROCDET", "POSTPROC", "COMMENTS"];
-    const mods = active().sort((a, b) => {
+    const mods = active();
+    return mods.slice().sort((a, b) => {
+      // CORE (prep) and HDR/SEDATION first
+      const prepA = PREP_FIRST.includes(a) ? 0 : 1;
+      const prepB = PREP_FIRST.includes(b) ? 0 : 1;
+      if (prepA !== prepB) return prepA - prepB;
+      if (a === "CORE" && b !== "CORE") return -1;
+      if (b === "CORE" && a !== "CORE") return 1;
       const ia = epicOrder.indexOf(a);
       const ib = epicOrder.indexOf(b);
       if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      // Procedure-specific module after shared prep, before leftover libraries
       if (a === proc[0]) return -1;
       if (b === proc[0]) return 1;
-      if (a === "CORE") return 1;
-      if (b === "CORE") return -1;
-      return 0;
+      return a.localeCompare(b);
     });
+  }
 
-    const html = mods
-      .map((m) => {
-        let fs = fields().filter((f) => f[0] === m && visible(f));
-        if (!fs.length) return "";
+  function renderForm() {
+    if (!selectedCat) return;
+    const catTitle = titleCaseLabel(selectedCat);
+    $("form-title").textContent = proc ? titleCaseLabel(proc[2]) : catTitle;
+    $("form-meta").textContent = proc
+      ? `${catTitle} · ${proc[0]} · Draft SmartForm`
+      : `${catTitle} · Select Procedure · Draft SmartForm`;
+    $("form-spec").textContent = proc ? proc[6] || "" : "First question: choose the individual procedure in this category. Consent and preparation questions follow next.";
+    $("btn-sample").hidden = !proc || (proc[0] !== "UCIN" && proc[0] !== "CYSST");
+    $("action-title").textContent = proc ? titleCaseLabel(proc[2]) : catTitle;
 
-        if (m === "HDR") return renderHeaderRow(fs);
+    let html = renderProcedurePickSection();
 
-        // Split CORE into pre / post like Epic Proc Doc video
-        if (m === "CORE") {
-          const pre = fs.filter((f) => !POST_CORE_KEYS.has(f[1]));
-          const post = fs.filter((f) => POST_CORE_KEYS.has(f[1]));
-          return renderSection(m, pre, false) + renderSection(m, post, true);
-        }
-        return renderSection(m, fs, false);
-      })
-      .join("");
+    if (proc) {
+      const mods = moduleOrder();
+      let corePostHtml = "";
+      html += mods
+        .map((m) => {
+          let fs = fields().filter((f) => f[0] === m && visible(f));
+          if (!fs.length) return "";
+
+          if (m === "HDR") return renderHeaderRow(fs);
+
+          // CORE prep first; defer CORE post until after procedure-specific modules
+          if (m === "CORE") {
+            const pre = fs.filter((f) => !POST_CORE_KEYS.has(f[1]));
+            const post = fs.filter((f) => POST_CORE_KEYS.has(f[1]));
+            corePostHtml = renderSection(m, post, true);
+            return renderSection(m, pre, false);
+          }
+          return renderSection(m, fs, false);
+        })
+        .join("");
+      html += corePostHtml;
+    }
 
     $("form").innerHTML = html;
     updateNote();
-    window.dispatchEvent(new CustomEvent("procdoc:render", { detail: { proc } }));
+    window.dispatchEvent(new CustomEvent("procdoc:render", { detail: { proc, category: selectedCat } }));
   }
 
   function renderHeaderRow(fs) {
-    return `<div class="epic-header-row" data-section="Procedure header">${fs
+    return `<div class="epic-header-row" data-section="Procedure Header">${fs
       .map((f) => {
         const k = key(f);
+        const displayLabel = titleCaseLabel(f[2]);
         const lookup = f[1] === "HDR_02" || f[1] === "HDR_03";
         const input = lookup
           ? `<span class="lookup-wrap"><input data-input="${esc(k)}" type="text" value="${esc(v[k] ?? "")}" placeholder="Search…"><button type="button" class="lookup-btn" tabindex="-1" aria-label="Lookup">⌕</button></span>`
           : `<input data-input="${esc(k)}" type="text" value="${esc(v[k] ?? "")}" placeholder="${f[1] === "HDR_01" ? "MM/DD/YYYY" : ""}">`;
-        return `<div class="field" data-field-id="${esc(f[1])}" data-field-label="${esc(f[2])}"><span class="label">${esc(f[2])}</span>${input}</div>`;
+        return `<div class="field" data-field-id="${esc(f[1])}" data-field-label="${esc(displayLabel)}"><span class="label">${esc(displayLabel)}</span>${input}</div>`;
       })
       .join("")}</div>`;
   }
 
   function renderSection(m, fs, forPost) {
     if (!fs.length) return "";
+    const title = sectionTitle(m, forPost);
     const seen = new Set();
     const body = fs
       .map((f) => {
@@ -237,111 +308,132 @@
         if (seen.has(g)) return "";
         seen.add(g);
         const ff = fs.filter((x) => group(x) === g);
+        const repeatLabel = titleCaseLabel(g.split("|")[1].replace("Repeat per ", ""));
         return (
           Array.from({ length: counts[g] || 1 }, (_, i) => {
-            return `<div class="repeat" data-section="${esc(sectionTitle(m, forPost))}"><h4>${esc(
-              g.split("|")[1].replace("Repeat per ", "")
-            )} ${i + 1}</h4>${ff.map((x) => control(x, i)).join("")}</div>`;
+            return `<div class="repeat" data-section="${esc(title)}"><h4>${esc(repeatLabel)} ${i + 1}</h4>${ff.map((x) => control(x, i)).join("")}</div>`;
           }).join("") +
-          `<div class="add-row"><button type="button" class="toolbar-btn" data-add="${esc(g)}">+ Add another</button></div>`
+          `<div class="add-row"><button type="button" class="toolbar-btn" data-add="${esc(g)}">+ Add Another</button></div>`
         );
       })
       .join("");
-    return `<section class="section" data-section="${esc(sectionTitle(m, forPost))}"><h3>${esc(
-      sectionTitle(m, forPost)
-    )}</h3>${body}</section>`;
+    return `<section class="section" data-section="${esc(title)}"><h3>${esc(title)}</h3>${body}</section>`;
   }
 
-  function proseLine(label, value) {
-    return `${label}: ${value}`;
-  }
-
-  function capitalize(s) {
-    const t = String(s ?? "");
-    return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+  function formatAnswer(f, raw) {
+    if (Array.isArray(raw)) return raw.map(displayOption).join(", ");
+    if (f[1] === "CATH_01") return String(raw) + " Fr";
+    const skipUnit = !f[5] || f[5] === "count" || f[5] === "numeric";
+    const shown = displayOption(raw);
+    return skipUnit ? shown : shown + " " + f[5];
   }
 
   function updateNote() {
     const noteEl = $("note");
-    if (!proc) {
-      noteEl.textContent =
-        view === "procedures"
-          ? "Select a procedure in this category to begin documentation."
-          : "Select a category, then a procedure, to begin documentation.";
+    if (!selectedCat) {
+      noteEl.textContent = "Select A Category To Begin Documentation.";
       noteEl.classList.add("placeholder");
       $("btn-copy").disabled = true;
-      $("progress-label").textContent = "0 of 0 visible fields documented";
+      $("progress-label").textContent = "0 Of 0 Visible Fields Documented";
       $("progress-bar").style.width = "0%";
       return;
     }
 
-    const fs = fields().filter(visible);
-    const lines = [];
+    if (!proc) {
+      noteEl.innerHTML =
+        `<div class="note-doc"><div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
+        `<div class="note-section"><div class="note-section-h"><strong>Procedure Selection</strong></div>` +
+        `<div class="note-line placeholder-line">Select A Procedure In ${esc(titleCaseLabel(selectedCat))}.</div></div></div>`;
+      noteEl.classList.add("placeholder");
+      $("btn-copy").disabled = true;
+      $("progress-label").textContent = "0 Of 0 Visible Fields Documented";
+      $("progress-bar").style.width = "0%";
+      return;
+    }
+
+    const sections = [];
+    // Always lead with procedure selection
+    sections.push({
+      title: "Procedure Selection",
+      lines: [{ label: "Procedure", value: titleCaseLabel(proc[2]) }],
+    });
+
+    const mods = moduleOrder();
     let total = 0;
     let done = 0;
-    for (const f of fs) {
-      const g = group(f);
-      for (let i = 0; i < (g ? counts[g] || 1 : 1); i++) {
-        const k = key(f, i);
-        total++;
-        if (filled(k)) {
+
+    function pushFields(title, fsList) {
+      const lines = [];
+      for (const f of fsList) {
+        const g = group(f);
+        for (let i = 0; i < (g ? counts[g] || 1 : 1); i++) {
+          const k = key(f, i);
+          total++;
+          if (!filled(k)) continue;
           done++;
           const label =
-            f[2] + (g ? " (" + g.split("|")[1].replace("Repeat per ", "") + " " + (i + 1) + ")" : "");
-          const raw = Array.isArray(v[k]) ? v[k].join(", ") : v[k];
-          const skipUnit = !f[5] || f[5] === "count" || f[5] === "numeric";
-          const val = String(raw) + (skipUnit ? "" : " " + f[5]);
-          // Epic My Note: bold-ish "Label: value" (video uses bold labels)
-          if (f[1] === "SED_01") lines.push(proseLine("Sedation type", capitalize(raw)));
-          else if (f[1] === "DET_06") lines.push(proseLine("Urine characteristics", Array.isArray(v[k]) ? v[k].join(", ") : raw));
-          else if (f[1] === "URINE_03") lines.push(proseLine("Urine character", raw));
-          else if (f[1] === "CATH_01") lines.push(proseLine("Catheter size", String(raw) + " Fr"));
-          else lines.push(proseLine(label, val));
+            titleCaseLabel(f[2]) +
+            (g ? " (" + titleCaseLabel(g.split("|")[1].replace("Repeat per ", "")) + " " + (i + 1) + ")" : "");
+          lines.push({ label, value: formatAnswer(f, v[k]) });
         }
       }
+      if (lines.length) sections.push({ title, lines });
     }
 
-    let note = proc[2] + "\n\n";
-    if (proc[0] === "UCIN" && has("CATH_11", "Successful")) {
-      const a = [v.CATH_01 ? v.CATH_01 + " Fr" : "", v.CATH_02, v.CATH_03].filter(Boolean).join(" ");
-      note += (a ? "A " + a + " catheter" : "A catheter") + " was inserted" + (has("CATH_07", "None") ? " without difficulty" : "") + ". ";
-      if (["Immediate", "Delayed"].includes(v.URINE_01)) {
-        note +=
-          "There was return of " +
-          [v.URINE_02 ? v.URINE_02 + " mL of" : "", v.URINE_04?.toLowerCase(), v.URINE_03?.toLowerCase(), "urine"]
-            .filter(Boolean)
-            .join(" ") +
-          ". ";
+    let deferredPost = null;
+    for (const m of mods) {
+      let fs = fields().filter((f) => f[0] === m && visible(f));
+      if (!fs.length) continue;
+      if (m === "CORE") {
+        pushFields(sectionTitle(m, false), fs.filter((f) => !POST_CORE_KEYS.has(f[1])));
+        deferredPost = fs.filter((f) => POST_CORE_KEYS.has(f[1]));
+      } else {
+        pushFields(sectionTitle(m, false), fs);
       }
-      {
-        const f14 = fields().find((f) => f[1] === "CATH_14");
-        if (f14 && visible(f14) && filled("CATH_14")) {
-          note +=
-            "The balloon was inflated with " +
-            v.CATH_14 +
-            " mL" +
-            (filled("CATH_15") ? " of " + String(v.CATH_15).toLowerCase() : "") +
-            ". ";
-        }
-        const f18 = fields().find((f) => f[1] === "CATH_18");
-        if (f18 && visible(f18) && filled("CATH_18")) {
-          note += "Drainage system: " + v.CATH_18 + ". ";
-        }
-      }
-      note += "\n\n";
-    } else if (proc[0] === "UCIN" && has("CATH_11", "Failed")) {
-      note += "Catheter insertion was unsuccessful.\n\n";
     }
+    if (deferredPost) pushFields(sectionTitle("CORE", true), deferredPost);
 
-    note += lines.length ? lines.join("\n") : "No findings entered.";
-    // Render Epic-style bold labels in My Note pane
-    noteEl.innerHTML = lines.length || note.includes("\n\n")
-      ? esc(note).replace(/^([^:\n]+):/gm, "<strong>$1:</strong>")
-      : esc(note);
-    noteEl.classList.toggle("placeholder", !lines.length);
+    const html =
+      `<div class="note-doc">` +
+      `<div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
+      sections
+        .map(
+          (sec) =>
+            `<div class="note-section"><div class="note-section-h"><strong>${esc(sec.title)}</strong></div>` +
+            sec.lines
+              .map(
+                (ln) =>
+                  `<div class="note-line"><strong>${esc(ln.label)}</strong> ${esc(ln.value)}</div>`
+              )
+              .join("") +
+            `</div>`
+        )
+        .join("") +
+      `</div>`;
+
+    noteEl.innerHTML = html;
+    noteEl.classList.toggle("placeholder", done === 0);
     $("btn-copy").disabled = false;
-    $("progress-label").textContent = `${done} of ${total} visible fields documented (not a completeness check)`;
+    $("progress-label").textContent = `${done} Of ${total} Visible Fields Documented (Not A Completeness Check)`;
     $("progress-bar").style.width = (total ? (done / total) * 100 : 0) + "%";
+  }
+
+  function notePlainText() {
+    const noteEl = $("note");
+    if (!proc) return noteEl.textContent || "";
+    const parts = ["UROLOGY PROCEDURE NOTE", ""];
+    noteEl.querySelectorAll(".note-section").forEach((sec) => {
+      const h = sec.querySelector(".note-section-h");
+      if (h) parts.push(h.textContent.trim());
+      sec.querySelectorAll(".note-line").forEach((ln) => {
+        const strong = ln.querySelector("strong");
+        const label = strong ? strong.textContent.trim() : "";
+        const value = ln.textContent.replace(label, "").trim();
+        parts.push("  " + label + (value ? " " + value : ""));
+      });
+      parts.push("");
+    });
+    return parts.join("\n").trim();
   }
 
   function renderCategories() {
@@ -352,85 +444,57 @@
       return procsInCategory(c, q).length > 0;
     });
     $("picker-view").innerHTML =
-      `<div class="proc-grid-head"><div><h1 class="form-title">Select Procedures</h1><p class="form-sub">Choose a category (Epic Proc Doc step 1 of 2).</p></div></div>` +
+      `<div class="proc-grid-head"><div><h1 class="form-title">Select Procedures</h1><p class="form-sub">Choose A Category To Open The SmartForm.</p></div></div>` +
       `<div class="cat-grid">${cats
         .map((cat) => {
           const n = procsInCategory(cat).length;
           return `<button type="button" class="cat-tile" data-cat="${esc(cat)}"><span class="name">${esc(
-            cat
-          )}</span><span class="meta">${n} procedure${n === 1 ? "" : "s"}</span></button>`;
+            titleCaseLabel(cat)
+          )}</span><span class="meta">${n} Procedure${n === 1 ? "" : "s"}</span></button>`;
         })
         .join("")}</div>` +
-      (cats.length ? "" : `<p class="form-sub">No categories match.</p>`);
-  }
-
-  function renderProcedurePicker() {
-    const q = ($("search").value || "").trim();
-    const list = procsInCategory(selectedCat, q);
-    $("picker-view").innerHTML =
-      `<div class="proc-grid-head"><div><h1 class="form-title">${esc(
-        selectedCat
-      )}</h1><p class="form-sub">Select the exact procedure to open documentation (step 2 of 2).</p></div></div>` +
-      `<div class="proc-grid">${list
-        .map(
-          (p) =>
-            `<button type="button" class="proc-tile" data-pick="${esc(p[0])}"><span class="name">${esc(
-              p[2]
-            )}</span><span class="meta">${esc(p[0])}</span></button>`
-        )
-        .join("")}</div>` +
-      (list.length ? "" : `<p class="form-sub">No procedures match.</p>`);
-  }
-
-  function renderPicker() {
-    if (view === "procedures" && selectedCat) renderProcedurePicker();
-    else renderCategories();
+      (cats.length ? "" : `<p class="form-sub">No Categories Match.</p>`);
   }
 
   function renderProcList() {
     const q = ($("search").value || "").trim().toLowerCase();
-    if (view === "categories" || (!selectedCat && view !== "form" && view !== "procedures")) {
+    if (view === "categories" || !selectedCat) {
       $("proc-list").innerHTML = categoryList()
         .filter((c) => !q || c.toLowerCase().includes(q) || procsInCategory(c, q).length)
         .map(
           (cat) =>
             `<button type="button" data-cat-nav="${esc(cat)}" class="${
               selectedCat === cat ? "active" : ""
-            }">${esc(cat)}<span class="cat">${procsInCategory(cat).length} procedures</span></button>`
+            }">${esc(titleCaseLabel(cat))}<span class="cat">${procsInCategory(cat).length} Procedures</span></button>`
         )
         .join("");
       return;
     }
-    const cat = selectedCat || (proc && proc[1]);
-    const list = cat
-      ? procsInCategory(cat, q)
-      : D.p.filter((p) => !q || (p[2] + " " + p[0] + " " + p[1]).toLowerCase().includes(q));
+    const list = procsInCategory(selectedCat, q);
     $("proc-list").innerHTML = list
       .map(
         (p) =>
           `<button type="button" data-proc="${esc(p[0])}" class="${proc && proc[0] === p[0] ? "active" : ""}">${esc(
-            p[2]
-          )}<span class="cat">${esc(p[1])} · ${esc(p[0])}</span></button>`
+            titleCaseLabel(p[2])
+          )}<span class="cat">${esc(titleCaseLabel(p[1]))} · ${esc(p[0])}</span></button>`
       )
       .join("");
   }
 
   function syncChrome() {
     const onForm = view === "form";
-    const onPick = view === "categories" || view === "procedures";
-    $("picker-view").classList.toggle("hide", !onPick);
+    $("picker-view").classList.toggle("hide", onForm);
     $("form-view").classList.toggle("hide", !onForm);
     $("btn-back").hidden = view === "categories";
     $("btn-reset").hidden = !onForm;
     $("btn-sample").hidden = !onForm || !proc || (proc[0] !== "UCIN" && proc[0] !== "CYSST");
     $("tab-form").disabled = !onForm;
-    document.querySelector('.tab[data-tab="procedures"]').classList.toggle("active", onPick);
+    document.querySelector('.tab[data-tab="procedures"]').classList.toggle("active", !onForm);
     $("tab-form").classList.toggle("active", onForm);
-    if (view === "categories") $("action-title").textContent = "Select a category";
-    else if (view === "procedures") $("action-title").textContent = selectedCat || "Select a procedure";
-    else if (proc) $("action-title").textContent = proc[2].toUpperCase();
-    $("btn-back").textContent =
-      view === "form" ? "← Procedures" : view === "procedures" ? "← Categories" : "← Back";
+    if (view === "categories") $("action-title").textContent = "Select A Category";
+    else if (proc) $("action-title").textContent = titleCaseLabel(proc[2]);
+    else if (selectedCat) $("action-title").textContent = titleCaseLabel(selectedCat);
+    $("btn-back").textContent = "← Categories";
   }
 
   function setView(next) {
@@ -442,12 +506,6 @@
       counts = {};
       renderCategories();
       updateNote();
-    } else if (view === "procedures") {
-      proc = null;
-      v = {};
-      counts = {};
-      renderProcedurePicker();
-      updateNote();
     }
     syncChrome();
     renderProcList();
@@ -456,17 +514,7 @@
 
   function openCategory(cat) {
     selectedCat = cat;
-    setView("procedures");
-  }
-
-  function openProc(code, { force } = {}) {
-    const next = D.p.find((p) => p[0] === code);
-    if (!next) return;
-    if (proc && Object.keys(v).length && proc[0] !== code && !force) {
-      if (!confirm("Switch procedure and discard current entries?")) return;
-    }
-    proc = next;
-    selectedCat = next[1];
+    proc = null;
     v = {};
     counts = {};
     view = "form";
@@ -476,10 +524,41 @@
     window.dispatchEvent(new CustomEvent("procdoc:view", { detail: { view, proc, category: selectedCat } }));
   }
 
+  function selectProcedure(code, { force } = {}) {
+    const next = D.p.find((p) => p[0] === code);
+    if (!next) return;
+    selectedCat = next[1];
+    if (proc && proc[0] === code) {
+      v.PROC_PICK = code;
+      renderForm();
+      renderProcList();
+      return;
+    }
+    if (proc && Object.keys(v).length && proc[0] !== code && !force) {
+      if (!confirm("Switch Procedure And Discard Current Entries?")) return;
+    }
+    proc = next;
+    v = { PROC_PICK: code };
+    counts = {};
+    view = "form";
+    syncChrome();
+    renderForm();
+    renderProcList();
+    window.dispatchEvent(new CustomEvent("procdoc:view", { detail: { view, proc, category: selectedCat } }));
+  }
+
+  function openProc(code, opts) {
+    const next = D.p.find((p) => p[0] === code);
+    if (!next) return;
+    selectedCat = next[1];
+    selectProcedure(code, opts);
+  }
+
   function loadSample() {
     if (!proc) return;
     if (proc[0] === "CYSST") {
       v = {
+        PROC_PICK: "CYSST",
         SED_01: "moderate sedation",
         DET_01: "simple",
         DET_02: "Foley",
@@ -491,6 +570,7 @@
       };
     } else if (proc[0] === "UCIN") {
       v = {
+        PROC_PICK: "UCIN",
         UCIN_01: "Retention",
         UCIN_02: "Indwelling",
         UCIN_03: "Sterile",
@@ -507,13 +587,13 @@
     }
     prune();
     renderForm();
-    toast("Sample values loaded");
+    toast("Sample Values Loaded");
   }
 
   // Events
   $("search").addEventListener("input", () => {
     renderProcList();
-    if (view === "categories" || view === "procedures") renderPicker();
+    if (view === "categories") renderCategories();
   });
 
   $("proc-list").addEventListener("click", (e) => {
@@ -523,42 +603,38 @@
       return;
     }
     const b = e.target.closest("[data-proc]");
-    if (b) openProc(b.dataset.proc);
+    if (b) selectProcedure(b.dataset.proc);
   });
 
   $("picker-view").addEventListener("click", (e) => {
     const cat = e.target.closest("[data-cat]");
-    if (cat) {
-      openCategory(cat.dataset.cat);
-      return;
-    }
-    const b = e.target.closest("[data-pick]");
-    if (b) openProc(b.dataset.pick);
+    if (cat) openCategory(cat.dataset.cat);
   });
 
   $("btn-back").addEventListener("click", () => {
     if (view === "form") {
-      if (Object.keys(v).length && !confirm("Leave this procedure and discard entries?")) return;
-      v = {};
-      counts = {};
-      proc = null;
-      setView(selectedCat ? "procedures" : "categories");
-      return;
+      if ((proc && Object.keys(v).length > 1) || (!proc && Object.keys(v).length)) {
+        if (!confirm("Leave This SmartForm And Discard Entries?")) return;
+      }
+      setView("categories");
     }
-    if (view === "procedures") setView("categories");
   });
 
   document.querySelector('.tab[data-tab="procedures"]').addEventListener("click", () => {
     if (view === "form") {
-      if (Object.keys(v).length && !confirm("Leave this procedure and discard entries?")) return;
-      v = {};
-      counts = {};
-      proc = null;
+      if ((proc && Object.keys(v).length > 1) || (!proc && Object.keys(v).length)) {
+        if (!confirm("Leave This SmartForm And Discard Entries?")) return;
+      }
     }
     setView("categories");
   });
 
   $("form").addEventListener("click", (e) => {
+    const pick = e.target.closest("[data-proc-pick]");
+    if (pick) {
+      selectProcedure(pick.dataset.procPick);
+      return;
+    }
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.add) {
@@ -605,8 +681,9 @@
   });
 
   $("btn-reset").addEventListener("click", () => {
-    if (confirm("Clear all entries?")) {
-      v = {};
+    if (confirm("Clear All Entries?")) {
+      const keep = v.PROC_PICK;
+      v = keep ? { PROC_PICK: keep } : {};
       counts = {};
       renderForm();
     }
@@ -616,10 +693,10 @@
 
   $("btn-copy").addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText($("note").textContent);
-      toast("Note copied");
+      await navigator.clipboard.writeText(notePlainText());
+      toast("Note Copied");
     } catch {
-      toast("Select and copy the note manually");
+      toast("Select And Copy The Note Manually");
     }
   });
 
@@ -635,5 +712,6 @@
     getCategory: () => selectedCat,
     openProc,
     openCategory,
+    titleCaseLabel,
   };
 })();

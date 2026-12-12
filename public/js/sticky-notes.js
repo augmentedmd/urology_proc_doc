@@ -1,4 +1,4 @@
-/* Sticky-note feedback overlay — persisted via Workers KV API */
+/* Sticky-note feedback overlay — field-anchored; persisted via Workers KV API */
 (function () {
   const toolbar = document.getElementById("feedback-toolbar");
   const modeBtn = document.getElementById("btn-sticky-mode");
@@ -10,6 +10,7 @@
   const metaEl = document.getElementById("sticky-anchor-meta");
   const titleEl = document.getElementById("sticky-dialog-title");
   const center = document.getElementById("pane-center");
+  const csvBtn = document.getElementById("btn-csv-download");
 
   const CLIENT_KEY = "urology-proc-doc-client-id";
   const AUTHOR_KEY = "urology-proc-doc-author";
@@ -76,40 +77,71 @@
     return host;
   }
 
-  function resolveAnchor(clientX, clientY, target) {
-    const rect = center.getBoundingClientRect();
-    const xPct = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(rect.width, 1)));
-    const yPct = Math.min(
-      1,
-      Math.max(0, (clientY - rect.top + center.scrollTop) / Math.max(center.scrollHeight, 1))
+  function fieldAnchorPoint(fieldEl) {
+    const centerRect = center.getBoundingClientRect();
+    const fr = fieldEl.getBoundingClientRect();
+    const xPct = Math.min(
+      0.92,
+      Math.max(0.02, (fr.right - centerRect.left - 24) / Math.max(centerRect.width, 1))
     );
+    const yPct = Math.min(
+      0.95,
+      Math.max(
+        0.02,
+        (fr.top - centerRect.top + center.scrollTop + fr.height / 2) / Math.max(center.scrollHeight, 1)
+      )
+    );
+    return { xPct, yPct };
+  }
+
+  function resolveAnchor(target) {
     const field = target?.closest?.("[data-field-id]");
+    if (!field) return null;
     const section = target?.closest?.("[data-section], .section");
     const proc = currentProc();
+    const pos = fieldAnchorPoint(field);
     return {
       pane: "center",
-      procedureCode: proc?.[0] || null,
-      procedureName: proc?.[2] || null,
-      fieldId: field?.dataset?.fieldId || null,
-      fieldLabel: field?.dataset?.fieldLabel || null,
+      procedureCode: proc?.[0] || window.ProcDoc?.getCategory?.() || null,
+      procedureName: proc?.[2] || window.ProcDoc?.getCategory?.() || null,
+      fieldId: field.dataset.fieldId || null,
+      fieldLabel: field.dataset.fieldLabel || null,
       section: section?.dataset?.section || section?.querySelector("h3")?.textContent || null,
-      xPct,
-      yPct,
+      xPct: pos.xPct,
+      yPct: pos.yPct,
     };
+  }
+
+  function positionForNote(n) {
+    const a = n.anchor || {};
+    if (a.fieldId) {
+      const el = document.querySelector(`.field[data-field-id="${CSS.escape(a.fieldId)}"]`);
+      if (el) {
+        const pos = fieldAnchorPoint(el);
+        return { xPct: pos.xPct, yPct: pos.yPct };
+      }
+    }
+    return { xPct: a.xPct || 0.1, yPct: a.yPct || 0.1 };
   }
 
   function renderNotes() {
     const host = ensureOverlayHost();
     const proc = currentProc();
+    const cat = window.ProcDoc?.getCategory?.();
     const visible = notes.filter((n) => {
-      if (!n.anchor || !proc) return false;
-      return !n.anchor.procedureCode || n.anchor.procedureCode === proc[0];
+      if (!n.anchor) return false;
+      if (!n.anchor.fieldId) return false;
+      if (!proc && !cat) return false;
+      if (proc) return !n.anchor.procedureCode || n.anchor.procedureCode === proc[0];
+      // Category SmartForm before procedure pick: show stickies for PROC_PICK in this category context
+      return n.anchor.fieldId === "PROC_PICK";
     });
 
     host.innerHTML = visible
       .map((n) => {
+        const pos = positionForNote(n);
         const a = n.anchor;
-        return `<div class="sticky-note" data-id="${n.id}" style="left:${(a.xPct || 0) * 100}%;top:${(a.yPct || 0) * 100}%;">
+        return `<div class="sticky-note" data-id="${n.id}" data-field-id="${escapeHtml(a.fieldId || "")}" style="left:${pos.xPct * 100}%;top:${pos.yPct * 100}%;">
           <div class="sticky-top">
             <div>
               <div class="sticky-author">${escapeHtml(n.author || "Anonymous")}</div>
@@ -118,7 +150,7 @@
           </div>
           <p class="sticky-text">${escapeHtml(n.text)}</p>
           <div class="sticky-anchor">${escapeHtml(
-            [a.section, a.fieldLabel].filter(Boolean).join(" · ") || "Area"
+            [a.section, a.fieldLabel || a.fieldId].filter(Boolean).join(" · ") || "Field"
           )}</div>
           <div class="sticky-actions">
             <button type="button" data-edit="${n.id}">Edit</button>
@@ -146,7 +178,7 @@
       }
     } catch (err) {
       console.warn("Sticky notes unavailable", err);
-      hint.textContent = "API offline — run npm run dev for persistence";
+      hint.textContent = "API Offline — Run Npm Run Dev For Persistence";
     }
   }
 
@@ -154,17 +186,23 @@
     placing = on;
     document.body.classList.toggle("sticky-placing", on);
     toolbar.classList.toggle("placing", on);
-    modeBtn.textContent = on ? "Click form to place…" : "+ Sticky note";
-    hint.textContent = on ? "Click a field or area in the center pane" : "";
+    modeBtn.textContent = on ? "Click A Form Field…" : "+ Sticky Note";
+    hint.textContent = on ? "Click A Specific Field Or Control (Required)" : "";
   }
 
   modeBtn.addEventListener("click", () => {
-    if (!currentProc()) {
-      toast("Open a procedure first, then place a sticky");
+    if (!window.ProcDoc?.getCategory?.() && !currentProc()) {
+      toast("Open A Category SmartForm First, Then Place A Sticky");
       return;
     }
     setPlacing(!placing);
   });
+
+  if (csvBtn) {
+    csvBtn.addEventListener("click", () => {
+      window.location.href = "/api/notes.csv";
+    });
+  }
 
   center.addEventListener(
     "click",
@@ -173,12 +211,20 @@
       if (e.target.closest(".sticky-note, .feedback-toolbar, dialog, .action-bar, .sticky-host")) return;
       e.preventDefault();
       e.stopPropagation();
-      const anchor = resolveAnchor(e.clientX, e.clientY, e.target);
+      const anchor = resolveAnchor(e.target);
+      if (!anchor || !anchor.fieldId) {
+        toast("Sticky Notes Must Attach To A Form Field — Click A Field Label Or Control");
+        return;
+      }
       draft = { mode: "create", anchor };
-      titleEl.textContent = "New sticky note";
+      titleEl.textContent = "New Sticky Note";
       textEl.value = "";
       authorEl.value = localStorage.getItem(AUTHOR_KEY) || "";
-      metaEl.textContent = [anchor.procedureName || "Procedure", anchor.section, anchor.fieldLabel || "Area click"]
+      metaEl.textContent = [
+        anchor.procedureName || "Category",
+        anchor.section,
+        anchor.fieldLabel || anchor.fieldId,
+      ]
         .filter(Boolean)
         .join(" · ");
       setPlacing(false);
@@ -201,6 +247,11 @@
     const author = authorEl.value.trim();
     if (author) localStorage.setItem(AUTHOR_KEY, author);
 
+    if (draft.mode === "create" && !draft.anchor?.fieldId) {
+      toast("Field Anchor Required");
+      return;
+    }
+
     try {
       if (draft.mode === "create") {
         const res = await fetch("/api/notes", {
@@ -209,9 +260,9 @@
           body: JSON.stringify({ text, author, clientId: clientId(), anchor: draft.anchor }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Save failed");
+        if (!res.ok) throw new Error(data.error || "Save Failed");
         notes.unshift(data.note);
-        toast("Sticky saved");
+        toast("Sticky Saved");
       } else if (draft.mode === "edit" && draft.note) {
         const res = await fetch("/api/notes/" + encodeURIComponent(draft.note.id), {
           method: "PUT",
@@ -224,15 +275,15 @@
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Update failed");
+        if (!res.ok) throw new Error(data.error || "Update Failed");
         notes = notes.map((n) => (n.id === data.note.id ? data.note : n));
-        toast("Sticky updated");
+        toast("Sticky Updated");
       }
       renderNotes();
       dialog.close();
       draft = null;
     } catch (err) {
-      toast(err.message || "Could not save sticky");
+      toast(err.message || "Could Not Save Sticky");
     }
   });
 
@@ -243,7 +294,7 @@
       const note = notes.find((n) => n.id === edit.dataset.edit);
       if (!note) return;
       draft = { mode: "edit", note };
-      titleEl.textContent = "Edit sticky note";
+      titleEl.textContent = "Edit Sticky Note";
       textEl.value = note.text;
       authorEl.value = note.author || "";
       metaEl.textContent = [note.anchor?.procedureName, note.anchor?.section, note.anchor?.fieldLabel]
@@ -254,19 +305,20 @@
     }
     if (del) {
       const id = del.dataset.del;
-      if (!confirm("Delete this sticky note?")) return;
+      if (!confirm("Delete This Sticky Note?")) return;
       try {
         const res = await fetch("/api/notes/" + encodeURIComponent(id), { method: "DELETE" });
-        if (!res.ok) throw new Error("Delete failed");
+        if (!res.ok) throw new Error("Delete Failed");
         notes = notes.filter((n) => n.id !== id);
         renderNotes();
-        toast("Sticky deleted");
+        toast("Sticky Deleted");
       } catch (err) {
-        toast(err.message || "Delete failed");
+        toast(err.message || "Delete Failed");
       }
     }
   });
 
+  // Drag repositions visual only but keeps fieldId — refresh snap on next render unless explicitly moved
   document.addEventListener("pointerdown", (e) => {
     const noteEl = e.target.closest(".sticky-note");
     if (!noteEl || e.target.closest("button")) return;
@@ -299,7 +351,7 @@
     drag = null;
     if (!moved || xPct == null) return;
     const note = notes.find((n) => n.id === id);
-    if (!note) return;
+    if (!note || !note.anchor?.fieldId) return;
     note.anchor = { ...note.anchor, xPct, yPct };
     try {
       const res = await fetch("/api/notes/" + encodeURIComponent(id), {
@@ -313,7 +365,7 @@
         }),
       });
       const data = await res.json();
-      if (res.ok) notes = notes.map((n) => (n.id === id ? data.note : n));
+      if (res.ok) notes = notes.map((n) => (n.id === data.note.id ? data.note : n));
     } catch {
       /* keep local */
     }

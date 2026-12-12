@@ -339,8 +339,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   font-weight: 700;
   font-size: 12px;
   color: var(--epic-accent);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
 }
 
 .cat-tile .meta,
@@ -542,7 +541,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   flex: 1;
   overflow: auto;
   padding: 8px 10px 16px;
-  white-space: pre-wrap;
+  white-space: normal;
   font-size: 12px;
   line-height: 1.45;
   color: var(--epic-text);
@@ -551,6 +550,43 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 .note-body:empty::before,
 .note-body.placeholder {
+  color: var(--epic-muted);
+  font-style: italic;
+}
+
+.note-doc .note-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.note-doc .note-title u {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.note-doc .note-section {
+  margin: 0 0 10px;
+}
+
+.note-doc .note-section-h {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+.note-doc .note-line {
+  margin: 0 0 2px;
+  padding-left: 1.25em;
+  text-indent: 0;
+}
+
+.note-doc .note-line strong {
+  font-weight: 700;
+  margin-right: 0.35em;
+}
+
+.note-doc .placeholder-line {
+  padding-left: 1.25em;
   color: var(--epic-muted);
   font-style: italic;
 }

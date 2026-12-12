@@ -3,13 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sticky note review — Urology Proc Doc</title>
+  <title>Sticky Note Review — Urology Proc Doc</title>
   <link rel="stylesheet" href="/css/epic-proc-doc.css" />
   <link rel="stylesheet" href="/css/sticky-notes.css" />
   <style>
     .review-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
     .review-wrap h1 { color: var(--epic-accent); font-size: 20px; margin: 0 0 4px; }
     .review-wrap .sub { color: var(--epic-muted); margin: 0 0 16px; }
+    .review-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      background: #fff;
+      border: 1px solid var(--epic-border);
+    }
+    .review-toolbar .hint { font-size: 11px; color: var(--epic-muted); flex: 1; min-width: 200px; }
     .review-card {
       border: 1px solid var(--epic-border);
       background: #fff;
@@ -21,36 +32,55 @@
     .review-card .anchor { margin-top: 8px; font-size: 11px; color: var(--epic-label); }
     .review-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .empty { padding: 24px; border: 1px dashed var(--epic-border); color: var(--epic-muted); background: #fff; }
+    #import-status { font-size: 12px; margin: 0 0 12px; color: var(--epic-label); min-height: 1.2em; }
   </style>
 </head>
 <body style="background:var(--epic-bg)">
   <header class="workspace-bar">
     <div class="brand">Procedure Documentation</div>
     <nav class="tabs">
-      <a class="tab" href="/">← Back to mock</a>
-      <span class="tab active">Suggestion review</span>
+      <a class="tab" href="/">← Back To Mock</a>
+      <span class="tab active">Suggestion Review</span>
     </nav>
-    <span class="demo-pill">Tester feedback (not Epic)</span>
+    <span class="demo-pill">Tester Feedback (Not Epic)</span>
   </header>
   <div class="review-wrap">
-    <h1>Sticky note suggestions</h1>
-    <p class="sub">All tester stickies persisted for Michael’s Epic builder handoff review.</p>
+    <h1>Sticky Note Suggestions</h1>
+    <p class="sub">Field-anchored tester stickies for Michael’s Epic builder handoff. Download CSV, edit offline, re-upload to apply changes.</p>
+
+    <div class="review-toolbar">
+      <a class="fb-btn link primary" href="/api/notes.csv" download="urology-proc-doc-sticky-notes.csv">Download CSV</a>
+      <label class="fb-btn link" style="cursor:pointer">
+        Upload CSV
+        <input id="csv-file" type="file" accept=".csv,text/csv" hidden />
+      </label>
+      <label style="font-size:11px;display:flex;align-items:center;gap:4px;color:var(--epic-label)">
+        <input type="checkbox" id="replace-all" />
+        Replace All Existing
+      </label>
+      <span class="hint">CSV columns: id, createdAt, updatedAt, author, procedureCode, procedureName, section, fieldId, fieldLabel, comment, xPct, yPct, pane, clientId. fieldId + comment required.</span>
+    </div>
+    <div id="import-status"></div>
     <div id="list"><p class="empty">Loading…</p></div>
   </div>
   <script>
     const list = document.getElementById("list");
+    const statusEl = document.getElementById("import-status");
     const fmt = (iso) => {
       try {
         return new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET";
       } catch { return iso; }
     };
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+    }
     async function load() {
       try {
         const res = await fetch("/api/notes");
         const data = await res.json();
         const notes = data.notes || [];
         if (!notes.length) {
-          list.innerHTML = '<p class="empty">No sticky notes yet. Open the mock, click “+ Sticky note”, then click a field or area.</p>';
+          list.innerHTML = '<p class="empty">No Sticky Notes Yet. Open The Mock, Click “+ Sticky Note”, Then Click A Form Field.</p>';
           return;
         }
         list.innerHTML = notes.map((n) => {
@@ -60,30 +90,49 @@
             <div class="meta"><strong>${escapeHtml(n.author || "Anonymous")}</strong> · ${fmt(n.updatedAt || n.createdAt)}</div>
             <div class="text">${escapeHtml(n.text)}</div>
             <div class="anchor">
-              ${a.procedureName || a.procedureCode || "Procedure"} ·
+              ${escapeHtml(a.procedureName || a.procedureCode || "Procedure")} ·
               ${a.section ? escapeHtml(a.section) + " · " : ""}
-              ${a.fieldLabel ? escapeHtml(a.fieldLabel) : "Area click"} ·
-              pos ${(Math.round((a.xPct||0)*1000)/10)}%, ${(Math.round((a.yPct||0)*1000)/10)}%
+              Field: <strong>${escapeHtml(a.fieldLabel || a.fieldId || "—")}</strong>
+              ${a.fieldId ? ` (${escapeHtml(a.fieldId)})` : ""}
             </div>
             <div class="review-actions">
-              <a class="fb-btn link" href="${href}">Open in mock</a>
+              <a class="fb-btn link" href="${href}">Open In Mock</a>
               <button type="button" class="fb-btn" data-del="${n.id}">Delete</button>
             </div>
           </article>`;
         }).join("");
       } catch (e) {
-        list.innerHTML = `<p class="empty">Could not load notes. Is the Worker running? ${escapeHtml(e.message)}</p>`;
+        list.innerHTML = `<p class="empty">Could Not Load Notes. Is The Worker Running? ${escapeHtml(e.message)}</p>`;
       }
-    }
-    function escapeHtml(s) {
-      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
     }
     list.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-del]");
       if (!btn) return;
-      if (!confirm("Delete this sticky note?")) return;
+      if (!confirm("Delete This Sticky Note?")) return;
       await fetch("/api/notes/" + encodeURIComponent(btn.dataset.del), { method: "DELETE" });
       load();
+    });
+    document.getElementById("csv-file").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      statusEl.textContent = "Uploading…";
+      const replace = document.getElementById("replace-all").checked;
+      const fd = new FormData();
+      fd.append("file", file);
+      if (replace) fd.append("replace", "1");
+      try {
+        const res = await fetch("/api/notes/import" + (replace ? "?replace=1" : ""), {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Import Failed");
+        statusEl.textContent = `Imported ${data.imported} Sticky Note${data.imported === 1 ? "" : "s"}${data.replace ? " (Replaced Existing)" : ""}.`;
+        load();
+      } catch (err) {
+        statusEl.textContent = err.message || "Import Failed";
+      }
+      e.target.value = "";
     });
     load();
   </script>
