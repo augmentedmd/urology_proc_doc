@@ -19,9 +19,8 @@
   "kv_namespaces": [
     {
       "binding": "NOTES",
-      // Replace with real id from: npx wrangler kv namespace create NOTES
-      // Local `wrangler dev` simulates KV with this placeholder.
-      "id": "00000000000000000000000000000000"
+      // Created via Cloudflare MCP: kv_namespace_create title=NOTES
+      "id": "3d2703d9f0634f68b506dc3b9a001b7c"
     }
   ]
 }
