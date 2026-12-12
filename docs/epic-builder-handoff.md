@@ -15,41 +15,52 @@
 |------|---------------|----------|
 | **Left** | Patient / Activity Context | Demo Patient Demographics; Chart Links (Procedures / Providers / Diagnosis With Red Required Dots); Searchable Category / Procedure List |
 | **Center** | NoteWriter | **Category Buttons** → SmartForm (Procedure Pick First) |
-| **Right** | Create Note / **My Note** | Live Prose Preview Generated From Form Clicks |
+| **Right** | Create Note / **My Note** | Live Prose Preview Generated From Form Clicks (Pane Width **416px**, ~30% Wider Than Original 320px) |
 
 ### Workflow (Epic Proc Doc — Michael UX)
 
 1. Land On **Select Procedures**: Show **Category Buttons Only** (One Button Per Category).
 2. Click A **Category** (e.g. Catheter) → **Launch Straight Into The SmartForm** For That Category (No Separate Intermediate Procedure Grid).
 3. **First SmartForm Question:** Pick The Individual Procedure In That Category (Toggle/Pill Choices).
-4. **Next:** Always Ask Consent / Prep And Similar **CORE Prep** Questions First (Indication, Consent, Time-Out, Position, Preparation, Anesthesia, Antibiotics…), Then Procedure-Specific Fields. CORE Post-Procedure Fields Stay After Procedure-Specific Content. Cystostomy Uses Header / Sedation As Its Prep Block.
-5. Click Toggle/Pill Options; **My Note** Updates Immediately.
+4. **Next (All Procedures):** **Procedure Staff and Setting** — Performed by, Assistant(s) (None / Other + Names), Date of Procedure, Time of Procedure, Location of Procedure (MSH / MSSN / MSW / Ambulatory / Other + Free Text).
+5. **Then:** Consent / Prep **CORE** Questions (Indication, Consent, Time-Out, Position, Preparation, Anesthesia, Antibiotics…), Then Procedure-Specific Fields. CORE Post-Procedure Fields Stay After Procedure-Specific Content. Cystostomy Uses Header / Sedation As Its Prep Block.
+6. Click Toggle/Pill Options; **My Note** Updates Immediately.
 
 ### My Note Format (Required)
 
 1. Title Line: **UROLOGY PROCEDURE NOTE** — Bold **And** Underlined.
-2. Each SmartForm **Section** Appears As A Bold Heading (Matching Form Sections).
-3. Under Each Section, Indented Lines: **Field** (Bold) + Answer (Non-Bold). Clear Hierarchy.
+2. Immediate Header Lines (Not Nested Under A Section):  
+   `Patient Name: @NAME@` · `Date of Birth: @DOB@` · `MRN: @MRN@` · `Procedure: <selected>`  
+   Colon After Every Field Label.
+3. Each SmartForm **Section** Appears As A Bold Heading (Matching Form Sections).
+4. Under Each Section, Indented Lines: **Field:** (Bold, With Colon) + Answer (Non-Bold). No Italics In The Mock UI Or Note.
 
 Example Shape:
 
 ```
 UROLOGY PROCEDURE NOTE
+Patient Name: @NAME@
+Date of Birth: @DOB@
+MRN: @MRN@
+Procedure: Cystostomy
 
-Procedure Selection
-  Procedure Cystostomy
+Procedure Staff and Setting
+  Performed by: Michael Gorin, M.D.
+  Assistant(s): None
+  Date of Procedure: 12/12/2026
+  …
 
-Procedure Preparation And Outcome
-  Consent Written
+Procedure Preparation and Outcome
+  Consent: Written
   …
 
 Procedure Details
-  Sedation Type Moderate Sedation
+  Sedation Type: Moderate Sedation
 ```
 
 ### Title Case
 
-Use **Title Case** Throughout UI Labels, Buttons, Sections, And Note Headings / Fields (Mock Applies Display-Time Title Case).
+Use **Title Case** On Important Words Only In UI Labels, Buttons, Sections, And Note Headings / Fields (Mock Applies Display-Time Title Case). Keep Small Words Lowercase Mid-Phrase (`and`, `of`, `the`, `a`, `by`, …) Unless They Are The First Word. Preserve Short Clinical Acronyms (`MRN`, `MSH`, `BCG`). Avoid Italics.
 
 ### Category List (From SmartForm Data — Source Of Truth)
 
@@ -109,9 +120,10 @@ Modules: `HDR` · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (Self-Cont
 
 | Module | Section Title In Mock | Typical Fields |
 |--------|----------------------|----------------|
-| CORE (Prep First) | Procedure Preparation And Outcome | Indication, Consent, Time-Out, Position, Prep, Anesthesia, Antibiotics |
+| META (All Procedures) | Procedure Staff and Setting | Performed by; Assistant(s) (None / Other + Names); Date of Procedure; Time of Procedure; Location of Procedure (MSH / MSSN / MSW / Ambulatory / Other + Free Text) |
+| CORE (Prep First) | Procedure Preparation and Outcome | Indication, Consent, Time-Out, Position, Prep, Anesthesia, Antibiotics |
 | CORE (Post Last) | Post-Procedure Details | Completion, Tolerance, Complications, Specimens, Instructions, Follow-Up |
-| CATH | Catheter Characteristics And Placement | Size, Material, Tip, Lumens, Difficulty, Attempts, Outcome, Balloon, Securement, Drainage |
+| CATH | Catheter Characteristics and Placement | Size, Material, Tip, Lumens, Difficulty, Attempts, Outcome, Balloon, Securement, Drainage |
 | URINE | Urine Findings | Return, Volume, Color, Clarity, Contents, Testing |
 | SCOPE | Cystoscopic Findings | Urethra / Prostate / Bladder / Lesion Findings |
 | FLOW / IMAGE / DRUG / LESION | As Named | Procedure-Specific |
@@ -137,6 +149,7 @@ Full Tuples Live In `public/js/data.js` (`PROC_DOC_DATA.p` Procedures, `.f` Fiel
 ## 3. Sticky Note Feedback Log (Mock Only — Not For Epic)
 
 - Stickies **Must Attach To A Specific Form Element** (`fieldId` / Field Label). Free-Float-Only Placement Is Rejected.
+- **Cancel** Dismisses / Backs Out **Without Saving** (Not Blocked By Empty Required Comment). Escape Also Discards.
 - Log Captures: Element / Field, Author, Timestamp, Comment (Plus Procedure + Section Context).
 - **Download CSV:** `/api/notes.csv` (Also Linked From Mock Toolbar And `/review`).
 - **Re-Upload CSV:** `/review` → Upload CSV (Optional “Replace All Existing”) Posts To `/api/notes/import` So Michael Can Edit Offline And Push Changes Back.
@@ -148,7 +161,7 @@ CSV Columns: `id, createdAt, updatedAt, author, procedureCode, procedureName, se
 ## 4. Epic-Mapping Notes
 
 1. **SmartForm / Proc Doc Template Per Procedure** Composed From Shared Blocks (CORE / CATH / URINE / …) Rather Than One Monolithic Form.
-2. **Macro / SmartText:** Wire Toggles To Append Sectioned, Bold-Label Prose Into The Note (Right Pane Behavior). Prefer Epic-Native Note Generation Over Free-Text Only. Lead With Bold+Underlined **UROLOGY PROCEDURE NOTE**.
+2. **Macro / SmartText:** Wire Toggles To Append Sectioned, Bold-Label Prose Into The Note (Right Pane Behavior). Prefer Epic-Native Note Generation Over Free-Text Only. Lead With Bold+Underlined **UROLOGY PROCEDURE NOTE**, Then `Patient Name: @NAME@` / `Date of Birth: @DOB@` / `MRN: @MRN@` / `Procedure: …`, Then Sections With **Field:** Answer Lines.
 3. **Required Indicators:** Providers + Diagnosis Red Dots In Left Nav — Wire To Real Required Documentation Checks.
 4. **Authorizing Provider / Date-Time:** Video Shows Lookup + Calendar / Clock; Mock Uses Plain Text Where Clinical Demo Had Free Text — Add Epic Lookup Components In Build.
 5. **Cystostomy First:** Use Video Walkthrough As Acceptance Criteria For Look-And-Feel And Click → Note Latency.

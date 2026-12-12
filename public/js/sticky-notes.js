@@ -234,12 +234,34 @@
     true
   );
 
+  function dismissStickyDialog() {
+    draft = null;
+    textEl.value = "";
+    if (dialog.open) dialog.close();
+  }
+
+  const cancelBtn = document.getElementById("sticky-cancel");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      dismissStickyDialog();
+    });
+  }
+
+  // Escape / backdrop dismiss — never save
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    dismissStickyDialog();
+  });
+  dialog.addEventListener("close", () => {
+    draft = null;
+  });
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const value = e.submitter?.value || "cancel";
-    if (value === "cancel" || !draft) {
-      dialog.close();
-      draft = null;
+    // Only the Save submit button reaches here; Cancel is type=button
+    if (!draft) {
+      dismissStickyDialog();
       return;
     }
     const text = textEl.value.trim();
@@ -280,8 +302,9 @@
         toast("Sticky Updated");
       }
       renderNotes();
-      dialog.close();
       draft = null;
+      textEl.value = "";
+      dialog.close();
     } catch (err) {
       toast(err.message || "Could Not Save Sticky");
     }
