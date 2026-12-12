@@ -47,7 +47,7 @@ Mock uses the **12** categories already present on procedures in `PROC_DOC_DATA`
 
 - Compact Segoe UI / Tahoma / Arial (~11–13px body, ~14–16px titles)
 - App background `#F0F4F8`, panels `#FFFFFF`, borders `#C0C8D0`, accent `#005A9C`
-- Selected toggles: background `#E6F0FA`, border `#005A9C`
+- Selected toggles: solid `#005A9C` fill + white text (video)
 - Top tab underline for active workspace tab
 - Action bar: View Charges / Providers / Surveys (placeholders in mock)
 - Extreme density; labels left, controls inline to the right
