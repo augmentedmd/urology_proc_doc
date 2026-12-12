@@ -22,60 +22,55 @@
 1. Land On **Select Procedures**: Show **Category Buttons Only** (One Button Per Category).
 2. Click A **Category** (e.g. Catheter) → **Launch Straight Into The SmartForm** For That Category (No Separate Intermediate Procedure Grid).
 3. **First SmartForm Question:** Pick The Individual Procedure In That Category (Toggle/Pill Choices).
-4. **Then Form Sections (Same Groupings As My Note):**  
-   - **PROCEDURAL INFORMATION** — Location Of Procedure (MSH / MSSN / MSW / Ambulatory / Other + Free Text) → **Proceduralist** → **Assistant(s)** (None / Other + Names) → **Date Of Procedure** (Native Date) → **Time Of Procedure** (Native Time) → **Preprocedure Diagnosis** → **Postprocedure Diagnosis** → **Indication** (When CORE Includes It).  
-   - **PREPROCEDURE PREPARATION** — **Informed Consent**, **Procedural Time-Out**, Remaining Prep (Position / Prep / Anesthesia / Antibiotics When Applicable), Sedation Module, **Medications Administered**. Cystostomy: Consent / Time-Out + Sedation Only From Legacy CORE (No Separate Date / Authorizing / Provider Header Row).  
-   - **PROCEDURE** — **Description Of Procedure**, **Findings**, Procedure-Specific Fields, **Specimens**, **Implants / Devices**, **Estimated Blood Loss**, **Complications**.  
-   - **POSTPROCEDURE MANAGEMENT** — Completion / Tolerance / Instructions / Follow-Up / Comments (And Cystostomy `POST_01`).
+4. **Then Form Sections (Same Groupings As My Note — Outline Exact):**  
+   - **Procedure Details** — **Procedure Performed** → **Date Of Procedure** → **Proceduralist** → **Assistant(s)** (Plus Location / Time Per Staff Rules: MSH / MSSN / MSW / Ambulatory / Other + Native Date/Time).  
+   - **Diagnosis and Indication** — **Preprocedure Diagnosis** → **Postprocedure Diagnosis** → **Indication for Procedure**.  
+   - **Preprocedure Preparation** — **Informed Consent**, **Procedural Time-Out**, **Anesthesia**, **Medications Administered** (+ Position / Prep / Antibiotics / Sedation When Applicable). Cystostomy: Consent / Time-Out + Sedation Only From Legacy CORE.  
+   - **Procedure Description and Findings** — **Description Of Procedure**, **Findings**, Procedure-Specific Fields, **Specimens**, **Implants / Devices**, **Estimated Blood Loss**, **Complications**.  
+   - **Postprocedure Management** — **Patient Tolerance**, **Disposition**, **Recommendations**, **Follow-up** (+ Completion / Comments When Present).
 5. Click Toggle/Pill Options; **My Note** Updates Immediately. Selecting **Other** Opens A Cascade Text Field; The Note Prints The Typed Value (**Never** The Word “Other”).
 
 ### My Note Format (Required)
 
-Match Template Image `uploads/note-section-template.png` (Project Store).
+Match Outline Image `uploads/procedure-note-outline.png` (Project Store) **Exactly**.
 
-1. Title Line: **UROLOGY PROCEDURE NOTE** — Bold **And** Underlined (Optional Lead-In Above Sections).
-2. **Blank Line**, Then **ALL CAPS Gray Section Headers** With A Thin Horizontal Rule Above Each Header.
-3. Under Each Section: **Field:** (Bold, With Colon) + Answer (Non-Bold). Left-Aligned. **Single-Paragraph Spacing**. No Italics.
+1. Title: **Procedure Note** (Bold).
+2. **Bold Section Headings** (Title Case — Not ALL CAPS).
+3. **Indented** Field Lines: **Field:** (Bold, With Colon) + Answer (Non-Bold).
+4. **Horizontal Rules Between Sections**. No Italics.
 
 **Section Inventory (Fixed Order)**
 
 | Section | Fields |
 |---------|--------|
-| **PATIENT IDENTIFICATION** | Patient Name `@NAME@` · Date Of Birth `@DOB@` · Medical Record Number `@MRN@` |
-| **PROCEDURAL INFORMATION** | Procedure · Date Of Procedure · Proceduralist · Assistant(s) · Preprocedure Diagnosis · Postprocedure Diagnosis · Indication (+ Location / Time When Documented) |
-| **PREPROCEDURE PREPARATION** | Informed Consent · Procedural Time-Out · Anesthesia · Medications Administered (+ Other Prep When Present) |
-| **PROCEDURE** | Description Of Procedure · Findings · Specimens · Implants / Devices · Estimated Blood Loss · Complications (+ Procedure-Specific Fields) |
-| **POSTPROCEDURE MANAGEMENT** | Post-Procedure Fields (Completion, Tolerance, Instructions, Follow-Up, Comments, …) |
+| **Patient Identification** | Patient Name `@NAME@` · Date Of Birth `@DOB@` · Medical Record Number `@MRN@` |
+| **Procedure Details** | Procedure Performed · Date Of Procedure · Proceduralist · Assistant(s) (+ Location / Time When Documented) |
+| **Diagnosis and Indication** | Preprocedure Diagnosis · Postprocedure Diagnosis · Indication for Procedure |
+| **Preprocedure Preparation** | Informed Consent · Procedural Time-Out · Anesthesia · Medications Administered (+ Other Prep When Present) |
+| **Procedure Description and Findings** | Description Of Procedure · Findings · Specimens · Implants / Devices · Estimated Blood Loss · Complications (+ Procedure-Specific Fields) |
+| **Postprocedure Management** | Patient Tolerance · Disposition · Recommendations · Follow-up |
 
 Example Shape:
 
 ```
-UROLOGY PROCEDURE NOTE
+Procedure Note
 
-PATIENT IDENTIFICATION
-Patient Name: @NAME@
-Date of Birth: @DOB@
-Medical Record Number: @MRN@
-
-PROCEDURAL INFORMATION
-Procedure: Cystostomy
-Location of Procedure: MSH
-Proceduralist: Michael Gorin, M.D.
-Assistant(s): None
-Date of Procedure: 12/12/2026
-Time of Procedure: 09:30
-Preprocedure Diagnosis: Urinary Retention
-Postprocedure Diagnosis: Urinary Retention
-
-PREPROCEDURE PREPARATION
-Informed Consent: Written
-Procedural Time-Out: Performed
-Sedation Type: Moderate Sedation
-Medications Administered: None
-
-PROCEDURE
-Description of Procedure: Cystostomy Tube Placement Under Moderate Sedation.
-Findings: Dark, Cloudy Urine Returned.
+Patient Identification
+  Patient Name: @NAME@
+  Date of Birth: @DOB@
+  Medical Record Number: @MRN@
+────────────────
+Procedure Details
+  Procedure Performed: Cystostomy
+  Date of Procedure: 12/12/2026
+  Proceduralist: Michael Gorin, M.D.
+  Assistant(s): None
+────────────────
+Diagnosis and Indication
+  Preprocedure Diagnosis: Urinary Retention
+  Postprocedure Diagnosis: Urinary Retention
+  Indication for Procedure: …
+────────────────
 …
 ```
 
@@ -122,21 +117,15 @@ Modules: `CORE` (Consent + Time-Out Only) · `SEDATION` · `PROCDET` · `POSTPRO
 
 | UI Section | Field ID | Label | Control | Options (Verbatim Data) | Epic Mapping Notes |
 |------------|----------|-------|---------|-------------------------|--------------------|
-| PROCEDURAL INFORMATION | META_* | Location / Proceduralist / Assistants / Date / Time / Diagnoses | Mixed | Campus Pills; Text; Native Date/Time | Shared On Every Procedure |
-| PREPROCEDURE PREPARATION | CORE_02–03 | Informed Consent / Procedural Time-Out | Single Toggle | Written… / Performed… | After Procedural Information |
-| PREPROCEDURE PREPARATION | SED_01 | Sedation Type | Single Toggle | None / Anxiolysis / Moderate Sedation / Deep | |
-| PREPROCEDURE PREPARATION | SED_02 | Anesthesia | Single Toggle | None / General | |
-| PREPROCEDURE PREPARATION | SED_03 | Local Anesthetic | Single Toggle | None / Topical Application / Local Infiltration | |
-| PREPROCEDURE PREPARATION | STD_01 | Medications Administered | Text | — | Template-Standard On Every Procedure |
-| PROCEDURE | STD_02–05 | Description / Findings / Implants / EBL | Text | — | Template-Standard; Then DET_* |
-| PROCEDURE | DET_01 | Complexity | Single Toggle | Simple / Complex | |
-| PROCEDURE | DET_02 | Catheter Type | Single Toggle | Foley / Pediatric Feeding Tube / Robinson | |
-| PROCEDURE | DET_03 | Catheter Size | Single Toggle | 6 Fr … 24 Fr | |
-| PROCEDURE | DET_04 | Ultrasound Used? | Single Toggle | Yes / No | |
-| PROCEDURE | DET_05 | Attempts | Single Toggle | 1 / 2 / 3 / 4 / 5 Or More | Not Free Numeric |
-| PROCEDURE | DET_06 | Urine Characteristics | **Multi** Toggle | Blood-Tinged / Clear / Dark / Mildly Cloudy / Bloody / Cloudy / Foul-Smelling / Yellow | Multi-Select |
-| POSTPROCEDURE MANAGEMENT | POST_01 | Completion | Single Toggle | Tolerated Well… / Tolerated With Difficulty / Terminated (…) | |
-| POSTPROCEDURE MANAGEMENT | COM_01 | Comments | Text Area | — | |
+| Procedure Details | META_* | Location / Proceduralist / Assistants / Date / Time | Mixed | Campus Pills; Text; Native Date/Time | Shared On Every Procedure |
+| Diagnosis and Indication | META_07–08 · CORE_01 | Pre-/Postprocedure Diagnosis · Indication for Procedure | Text | — | |
+| Preprocedure Preparation | CORE_02–03 | Informed Consent / Procedural Time-Out | Single Toggle | Written… / Performed… | |
+| Preprocedure Preparation | SED_01–03 | Sedation / Anesthesia / Local | Single Toggle | None / Anxiolysis / … | |
+| Preprocedure Preparation | STD_01 | Medications Administered | Text | — | Template-Standard |
+| Procedure Description and Findings | STD_02–05 | Description / Findings / Implants / EBL | Text | — | Then DET_* / Libraries |
+| Procedure Description and Findings | DET_01–06 | Complexity / Catheter / Ultrasound / Attempts / Urine | Toggles | As In Video | |
+| Postprocedure Management | CORE_11 · STD_06 · CORE_16–17 | Patient Tolerance · Disposition · Recommendations · Follow-up | Mixed | — | |
+| Postprocedure Management | POST_01 · COM_01 | Completion / Comments | Toggle / Text | Tolerated Well… / … | |
 
 **Selected Toggle Chrome:** Solid Medium-Dark Blue (`#005A9C`) Fill + White Text.
 
@@ -144,12 +133,12 @@ Modules: `CORE` (Consent + Time-Out Only) · `SEDATION` · `PROCDET` · `POSTPRO
 
 | Module | Note / Form Section | Typical Fields |
 |--------|---------------------|----------------|
-| META (All Procedures) | PROCEDURAL INFORMATION | Location → Proceduralist → Assistant(s); Date / Time; Pre- / Postprocedure Diagnosis; Other Cascades Never Print “Other” |
-| STD (All Procedures) | PREPROCEDURE / PROCEDURE | Medications Administered; Description Of Procedure; Findings; Implants / Devices; Estimated Blood Loss |
-| CORE | Split Across Sections | Indication → PROCEDURAL; Consent / Time-Out / Prep / Anesthesia / Antibiotics → PREPROCEDURE; Specimens / Complications → PROCEDURE; Completion / Tolerance / Instructions / Follow-Up → POSTPROCEDURE (Cystostomy: Consent + Time-Out Only From CORE) |
-| SEDATION | PREPROCEDURE PREPARATION | Sedation Type, Anesthesia, Local Anesthetic |
-| CATH / URINE / SCOPE / … | PROCEDURE | Procedure-Specific Libraries |
-| POSTPROC / COMMENTS | POSTPROCEDURE MANAGEMENT | Completion Narrative; Comments |
+| META (All Procedures) | Procedure Details + Diagnosis and Indication | Location → Proceduralist → Assistant(s); Date / Time; Diagnoses; Other Cascades Never Print “Other” |
+| STD (All Procedures) | Prep / Description / Post | Medications Administered; Description; Findings; Implants / Devices; EBL; Disposition |
+| CORE | Split Across Sections | Indication → Diagnosis; Consent / Time-Out / Prep / Anesthesia → Preprocedure; Specimens / Complications → Description and Findings; Tolerance / Recommendations / Follow-up → Postprocedure (Cystostomy: Consent + Time-Out Only From CORE) |
+| SEDATION | Preprocedure Preparation | Sedation Type, Anesthesia, Local Anesthetic |
+| CATH / URINE / SCOPE / … | Procedure Description and Findings | Procedure-Specific Libraries |
+| POSTPROC / COMMENTS | Postprocedure Management | Completion Narrative; Comments |
 
 **Control Types In Data Model**
 
@@ -184,7 +173,7 @@ CSV Columns: `id, createdAt, updatedAt, author, procedureCode, procedureName, se
 ## 4. Epic-Mapping Notes
 
 1. **SmartForm / Proc Doc Template Per Procedure** Composed From Shared Blocks (CORE / CATH / URINE / …) Rather Than One Monolithic Form.
-2. **Macro / SmartText:** Wire Toggles To Append Sectioned, Bold-Label Prose Into The Note (Right Pane Behavior). Prefer Epic-Native Note Generation Over Free-Text Only. Lead With Bold+Underlined **UROLOGY PROCEDURE NOTE**, Then The Five ALL CAPS Sections (**PATIENT IDENTIFICATION** With `@NAME@` / `@DOB@` / `@MRN@`, Then **PROCEDURAL INFORMATION**, **PREPROCEDURE PREPARATION**, **PROCEDURE**, **POSTPROCEDURE MANAGEMENT**) With **Field:** Answer Lines.
+2. **Macro / SmartText:** Wire Toggles To Append Sectioned, Bold-Label Prose Into The Note (Right Pane Behavior). Prefer Epic-Native Note Generation Over Free-Text Only. Lead With Bold **Procedure Note**, Then The Six Outline Sections (**Patient Identification** With `@NAME@` / `@DOB@` / `@MRN@`, **Procedure Details**, **Diagnosis and Indication**, **Preprocedure Preparation**, **Procedure Description and Findings**, **Postprocedure Management**) With Indented **Field:** Answer Lines And Rules Between Sections.
 3. **Required Indicators:** Providers + Diagnosis Red Dots In Left Nav — Wire To Real Required Documentation Checks.
 4. **Date / Time:** Mock Uses Native Date / Time Selectors On Staff / Setting (And Other Clock Fields Such As Phenylephrine Administration Time). Epic Should Use Calendar / Clock Controls.
 5. **Cystostomy First:** Use Video Walkthrough As Acceptance Criteria For Look-And-Feel And Click → Note Latency.

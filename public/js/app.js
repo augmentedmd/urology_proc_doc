@@ -3,14 +3,17 @@
   const D = window.PROC_DOC_DATA;
   if (!D) throw new Error("PROC_DOC_DATA missing");
 
-  /** My Note + form section headers — match uploads/note-section-template.png */
+  /** My Note + form sections — match uploads/procedure-note-outline.png exactly. */
   const NOTE_SECTIONS = [
-    "PATIENT IDENTIFICATION",
-    "PROCEDURAL INFORMATION",
-    "PREPROCEDURE PREPARATION",
-    "PROCEDURE",
-    "POSTPROCEDURE MANAGEMENT",
+    "Patient Identification",
+    "Procedure Details",
+    "Diagnosis and Indication",
+    "Preprocedure Preparation",
+    "Procedure Description and Findings",
+    "Postprocedure Management",
   ];
+
+  const NOTE_TITLE = "Procedure Note";
 
   /**
    * Shared procedural fields — Location → Proceduralist → Assistant(s) → Date → Time → diagnoses.
@@ -35,12 +38,17 @@
     ["STD", "STD_03", "Findings", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Key findings.", "Draft"],
     ["STD", "STD_04", "Implants / devices", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Implants or devices placed or used.", "Draft"],
     ["STD", "STD_05", "Estimated blood loss", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Estimated blood loss.", "Draft"],
+    ["STD", "STD_06", "Disposition", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Postprocedure disposition.", "Draft"],
   ];
 
   /** Display label overrides (Title Case applied at render). */
   const LABEL_OVERRIDES = {
+    CORE_01: "Indication for Procedure",
     CORE_02: "Informed Consent",
     CORE_03: "Procedural Time-Out",
+    CORE_11: "Patient Tolerance",
+    CORE_16: "Recommendations",
+    CORE_17: "Follow-up",
   };
 
   /** Parent field → cascade free-text field when "Other" is selected (never print "Other" in the note). */
@@ -74,15 +82,15 @@
     ]);
   }
 
-  /** CORE keys that belong under PROCEDURE (not post). */
+  /** CORE keys under Procedure Description and Findings. */
   const PROC_CORE_KEYS = new Set(["CORE_12", "CORE_13", "CORE_14", "CORE_15"]);
 
-  /** CORE keys that belong under POSTPROCEDURE MANAGEMENT. */
+  /** CORE keys under Postprocedure Management. */
   const POST_CORE_KEYS = new Set([
     "CORE_10", "CORE_11", "CORE_16", "CORE_17", "CORE_18",
   ]);
 
-  /** CORE keys that belong under PREPROCEDURE PREPARATION. */
+  /** CORE keys under Preprocedure Preparation. */
   const PREP_CORE_KEYS = new Set([
     "CORE_02", "CORE_03", "CORE_04", "CORE_05", "CORE_06", "CORE_07", "CORE_08", "CORE_09",
   ]);
@@ -92,16 +100,19 @@
 
   /** Field sort within a note/form section (lower = earlier). */
   const FIELD_SORT = {
-    META_05: 10,
-    META_06: 11,
+    // Procedure Details
+    META_03: 10,
     META_01: 20,
     META_02: 30,
     META_02a: 31,
-    META_03: 40,
-    META_04: 41,
-    META_07: 50,
-    META_08: 51,
-    CORE_01: 60,
+    META_05: 40,
+    META_06: 41,
+    META_04: 50,
+    // Diagnosis and Indication
+    META_07: 10,
+    META_08: 20,
+    CORE_01: 30,
+    // Preprocedure Preparation
     CORE_02: 10,
     CORE_03: 20,
     CORE_04: 30,
@@ -114,6 +125,7 @@
     CORE_08: 60,
     CORE_09: 61,
     STD_01: 70,
+    // Procedure Description and Findings
     STD_02: 10,
     STD_03: 20,
     CORE_14: 80,
@@ -122,13 +134,15 @@
     STD_05: 100,
     CORE_12: 110,
     CORE_13: 111,
-    CORE_10: 10,
-    CORE_11: 20,
-    POST_01: 30,
+    // Postprocedure Management
+    CORE_11: 10,
+    POST_01: 15,
+    CORE_10: 20,
+    STD_06: 30,
     CORE_16: 40,
+    CORE_18: 45,
+    COM_01: 46,
     CORE_17: 50,
-    CORE_18: 60,
-    COM_01: 70,
   };
 
   const TITLE_CASE_SMALL = new Set([
@@ -240,17 +254,24 @@
     return LABEL_OVERRIDES[f[1]] || f[2];
   }
 
-  /** Map a field into one of the five template note/form sections. */
+  /** Map a field into one of the six outline note/form sections. */
   function fieldSection(f) {
     const [m, id] = f;
-    if (m === "META" || id === "CORE_01") return "PROCEDURAL INFORMATION";
-    if (m === "SEDATION" || PREP_CORE_KEYS.has(id) || id === "STD_01") return "PREPROCEDURE PREPARATION";
-    if (POST_CORE_KEYS.has(id) || m === "POSTPROC" || m === "COMMENTS") return "POSTPROCEDURE MANAGEMENT";
-    if (PROC_CORE_KEYS.has(id) || id === "STD_02" || id === "STD_03" || id === "STD_04" || id === "STD_05")
-      return "PROCEDURE";
-    // Remaining CORE (should not happen) and all procedure-specific modules
-    if (m === "CORE") return "PREPROCEDURE PREPARATION";
-    return "PROCEDURE";
+    if (id === "META_07" || id === "META_08" || id === "CORE_01") return "Diagnosis and Indication";
+    if (m === "META") return "Procedure Details";
+    if (m === "SEDATION" || PREP_CORE_KEYS.has(id) || id === "STD_01") return "Preprocedure Preparation";
+    if (POST_CORE_KEYS.has(id) || m === "POSTPROC" || m === "COMMENTS" || id === "STD_06")
+      return "Postprocedure Management";
+    if (
+      PROC_CORE_KEYS.has(id) ||
+      id === "STD_02" ||
+      id === "STD_03" ||
+      id === "STD_04" ||
+      id === "STD_05"
+    )
+      return "Procedure Description and Findings";
+    if (m === "CORE") return "Preprocedure Preparation";
+    return "Procedure Description and Findings";
   }
 
   function sortFields(fs) {
@@ -431,7 +452,7 @@
   function noteSectionHtml(title, lines, { alwaysShow } = {}) {
     if (!alwaysShow && !lines.length) return "";
     return (
-      `<div class="note-section"><div class="note-section-h">${esc(title)}</div>` +
+      `<div class="note-section"><div class="note-section-h"><strong>${esc(title)}</strong></div>` +
       lines
         .map(
           (ln) =>
@@ -466,7 +487,7 @@
       if (f[0] === "CORE" && proc?.[0] === "CYSST" && !CYSST_CORE_KEYS.has(f[1])) return false;
       return fieldSection(f) === sectionName;
     });
-    if (sectionName === "PROCEDURE") return sortProcedureFields(all);
+    if (sectionName === "Procedure Description and Findings") return sortProcedureFields(all);
     return sortFields(all);
   }
 
@@ -479,7 +500,7 @@
       : `${catTitle} · Select Procedure · Draft SmartForm`;
     $("form-spec").textContent = proc
       ? proc[6] || ""
-      : "First question: choose the individual procedure in this category. Then procedural information, preprocedure preparation, procedure, and postprocedure management.";
+      : "First question: choose the individual procedure in this category. Then procedure details, diagnosis and indication, preprocedure preparation, procedure description and findings, and postprocedure management.";
     $("btn-sample").hidden = !proc || (proc[0] !== "UCIN" && proc[0] !== "CYSST");
     $("action-title").textContent = proc ? titleCaseLabel(proc[2]) : catTitle;
 
@@ -487,7 +508,7 @@
 
     if (proc) {
       for (const title of NOTE_SECTIONS) {
-        if (title === "PATIENT IDENTIFICATION") continue;
+        if (title === "Patient Identification") continue;
         html += renderSection(title, fieldsForSection(title));
       }
     }
@@ -577,8 +598,8 @@
 
     if (!proc) {
       noteEl.innerHTML =
-        `<div class="note-doc"><div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
-        noteSectionHtml("PATIENT IDENTIFICATION", patientIdLines(), { alwaysShow: true }) +
+        `<div class="note-doc"><div class="note-title"><strong>${esc(NOTE_TITLE)}</strong></div>` +
+        noteSectionHtml("Patient Identification", patientIdLines(), { alwaysShow: true }) +
         `</div>`;
       noteEl.classList.add("placeholder");
       $("btn-copy").disabled = true;
@@ -617,22 +638,37 @@
       return into;
     }
 
-    const proceduralLines = [
-      { label: "Procedure", value: titleCaseLabel(proc[2]) },
-      ...collectLines(fieldsForSection("PROCEDURAL INFORMATION")),
+    const detailLines = [
+      { label: "Procedure Performed", value: titleCaseLabel(proc[2]) },
+      ...collectLines(fieldsForSection("Procedure Details")),
     ];
-    const prepLines = collectLines(fieldsForSection("PREPROCEDURE PREPARATION"));
-    const procLines = collectLines(fieldsForSection("PROCEDURE"));
-    const postLines = collectLines(fieldsForSection("POSTPROCEDURE MANAGEMENT"));
+    // Outline order under Procedure Details: Procedure Performed, Date, Proceduralist, Assistant(s)
+    detailLines.sort((a, b) => {
+      const order = {
+        "Procedure Performed": 0,
+        "Date of Procedure": 1,
+        Proceduralist: 2,
+        "Assistant(s)": 3,
+        "Assistant Name(s)": 4,
+        "Location of Procedure": 5,
+        "Other Location": 6,
+        "Time of Procedure": 7,
+      };
+      return (order[a.label] ?? 50) - (order[b.label] ?? 50);
+    });
 
     const html =
       `<div class="note-doc">` +
-      `<div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
-      noteSectionHtml("PATIENT IDENTIFICATION", patientIdLines(), { alwaysShow: true }) +
-      noteSectionHtml("PROCEDURAL INFORMATION", proceduralLines, { alwaysShow: true }) +
-      noteSectionHtml("PREPROCEDURE PREPARATION", prepLines) +
-      noteSectionHtml("PROCEDURE", procLines) +
-      noteSectionHtml("POSTPROCEDURE MANAGEMENT", postLines) +
+      `<div class="note-title"><strong>${esc(NOTE_TITLE)}</strong></div>` +
+      noteSectionHtml("Patient Identification", patientIdLines(), { alwaysShow: true }) +
+      noteSectionHtml("Procedure Details", detailLines, { alwaysShow: true }) +
+      noteSectionHtml("Diagnosis and Indication", collectLines(fieldsForSection("Diagnosis and Indication"))) +
+      noteSectionHtml("Preprocedure Preparation", collectLines(fieldsForSection("Preprocedure Preparation"))) +
+      noteSectionHtml(
+        "Procedure Description and Findings",
+        collectLines(fieldsForSection("Procedure Description and Findings"))
+      ) +
+      noteSectionHtml("Postprocedure Management", collectLines(fieldsForSection("Postprocedure Management"))) +
       `</div>`;
 
     noteEl.innerHTML = html;
@@ -645,12 +681,12 @@
   function notePlainText() {
     const noteEl = $("note");
     if (!proc && !selectedCat) return noteEl.textContent || "";
-    const out = ["UROLOGY PROCEDURE NOTE", ""];
+    const out = [NOTE_TITLE, ""];
     noteEl.querySelectorAll(".note-section").forEach((sec) => {
       const h = sec.querySelector(".note-section-h");
       if (h) out.push(h.textContent.trim());
       sec.querySelectorAll(".note-line").forEach((ln) => {
-        out.push(ln.textContent.replace(/\s+/g, " ").trim());
+        out.push("  " + ln.textContent.replace(/\s+/g, " ").trim());
       });
       out.push("");
     });
@@ -795,6 +831,7 @@
         STD_03: "Dark, cloudy urine returned.",
         STD_04: "None",
         STD_05: "Minimal",
+        STD_06: "Home",
         DET_01: "simple",
         DET_02: "Foley",
         DET_03: "24 Fr",
@@ -821,6 +858,7 @@
         STD_03: "Clear yellow urine returned.",
         STD_04: "Foley catheter",
         STD_05: "Minimal",
+        STD_06: "Home",
         UCIN_01: "Retention",
         UCIN_02: "Indwelling",
         UCIN_03: "Sterile",

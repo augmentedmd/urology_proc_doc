@@ -366,14 +366,12 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .section > h3 {
   margin: 0;
   padding: 4px 8px 4px 22px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.03em;
-  color: #5a6570;
+  color: var(--epic-text);
   background: #e6ebf0;
   border-bottom: 1px solid var(--epic-border);
   position: relative;
-  text-transform: uppercase;
 }
 
 .section > h3::before {
@@ -553,41 +551,40 @@ button, input, textarea, select { font: inherit; color: inherit; }
 }
 
 .note-doc .note-title {
-  margin: 0;
-  font-size: 13px;
-  letter-spacing: 0.02em;
+  margin: 0 0 0.85em;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--epic-text);
   line-height: 1.35;
 }
 
-.note-doc .note-title u {
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
-
-/* Blank line before each ALL CAPS section header (+ gray rule) */
+/* Bold section headings; horizontal rules between sections; indented fields */
 .note-doc .note-section {
-  margin: 1.35em 0 0;
+  margin: 0;
+  padding: 0.65em 0 0.75em;
+  border-bottom: 1px solid var(--epic-border);
   line-height: 1.35;
+}
+
+.note-doc .note-section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 .note-doc .note-section-h {
-  margin: 0 0 0.35em;
-  padding-top: 0.55em;
-  border-top: 1px solid var(--epic-border);
-  font-size: 11px;
+  margin: 0 0 0.25em;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #6b7280;
+  color: var(--epic-text);
   line-height: 1.35;
-  text-transform: uppercase;
 }
 
 .note-doc .note-line {
-  /* Single-paragraph spacing; Field: answer left-aligned under section */
   margin: 0;
-  padding-left: 0;
+  padding-left: 1.25em;
   text-indent: 0;
   line-height: 1.35;
+  color: var(--epic-text);
 }
 
 .note-doc .note-line strong {
