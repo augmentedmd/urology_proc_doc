@@ -38,20 +38,26 @@
 
 ## 2. Field inventory (builder mapping)
 
-### Featured: Cystostomy (`CYSST`) — video-aligned
+### Featured: Cystostomy (`CYSST`) — verbatim from Proc Doc video
 
-Modules: `CYSST` + `CORE` + `CATH` + `URINE`
+Modules: `HDR` · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (self-contained Epic template; other procedures still use CORE/CATH/URINE libraries)
 
-| UI section | Field ID | Label | Control | Options / unit | Epic mapping notes |
-|------------|----------|-------|---------|----------------|--------------------|
-| Procedure details | CYSST_01 | Sedation | Single toggle | None / Local / Moderate sedation / General | Video: “moderate sedation” → note line `Anesthesia: …` |
-| Procedure details | CYSST_02 | Complexity | Single toggle | Simple / Complex | Video: “simple” |
-| Procedure details | CYSST_03 | Catheter type | Single toggle | Foley / Malecot / Suprapubic / Other | Video: “Foley” |
-| Catheter… | CATH_01 | Size | Toggle Fr sizes | 8–28 Fr | Video: “24 Fr” |
-| Catheter… | CATH_08 | Attempts | Numeric | count | Video: “1” |
-| Urine findings | URINE_03 | Color | Single toggle | Colorless… / Dark red / … | Video: “dark” → `Urine character` |
-| Procedure details | CYSST_04 | Post-procedure details | Single toggle | Completed… / **Procedure terminated at patient's request** / … | Video post-procedure choice |
-| (+ full CORE/CATH/URINE) | — | Prep, consent, placement, urine volume/clarity, etc. | Mixed | See data.js | Shared catheter documentation library |
+| UI section | Field ID | Label | Control | Options (verbatim) | Epic mapping notes |
+|------------|----------|-------|---------|-------------------|--------------------|
+| Header | HDR_01–03 | Date / Authorizing / Provider | Text + lookup | — | Calendar/clock + magnifying-glass lookups in Epic |
+| Sedation | SED_01 | Sedation type | Single toggle | none / anxiolysis / **moderate sedation** / deep | My Note: `Sedation type: Moderate sedation` |
+| Sedation | SED_02 | Anesthesia | Single toggle | none / general | |
+| Sedation | SED_03 | Local anesthetic | Single toggle | none / topical application / local infiltration | |
+| Procedure details | DET_01 | Complexity | Single toggle | simple / complex | Video walkthrough used both |
+| Procedure details | DET_02 | Catheter type | Single toggle | Foley / pediatric feeding tube / Robinson | Video: Foley |
+| Procedure details | DET_03 | Catheter size | Single toggle | 6 Fr … **24 Fr** | |
+| Procedure details | DET_04 | Ultrasound used? | Single toggle | yes / no | |
+| Procedure details | DET_05 | Attempts | Single toggle | 1 / 2 / 3 / 4 / 5 or more | Not free numeric |
+| Procedure details | DET_06 | Urine characteristics | **Multi** toggle (2 rows in Epic) | blood-tinged / clear / **dark** / mildly cloudy / bloody / **cloudy** / foul-smelling / yellow | Multi-select |
+| Post-procedure details | POST_01 | Completion | Single toggle | tolerated well… / tolerated with difficulty / terminated (clinical / **patient request** / elective) | |
+| Comments | COM_01 | Comments | Text area | — | |
+
+**Selected toggle chrome (from video):** solid medium-dark blue (`#005A9C`) fill + white text (not soft blue).
 
 ### Shared modules (all procedures)
 

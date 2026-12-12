@@ -4,6 +4,11 @@
   if (!D) throw new Error("PROC_DOC_DATA missing");
 
   const SECTION_NAMES = {
+    HDR: "Procedure header",
+    SEDATION: "Sedation",
+    PROCDET: "Procedure details",
+    POSTPROC: "Post-procedure details",
+    COMMENTS: "Comments",
     CYSST: "Procedure details",
     CORE: "Procedure preparation and outcome",
     CATH: "Catheter characteristics and placement",
@@ -152,7 +157,11 @@
     $("btn-sample").hidden = proc[0] !== "UCIN" && proc[0] !== "CYSST";
     $("action-title").textContent = proc[2].toUpperCase();
 
+    const epicOrder = ["HDR", "SEDATION", "PROCDET", "POSTPROC", "COMMENTS"];
     const mods = active().sort((a, b) => {
+      const ia = epicOrder.indexOf(a);
+      const ib = epicOrder.indexOf(b);
+      if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
       if (a === proc[0]) return -1;
       if (b === proc[0]) return 1;
       if (a === "CORE") return 1;
@@ -164,6 +173,8 @@
       .map((m) => {
         let fs = fields().filter((f) => f[0] === m && visible(f));
         if (!fs.length) return "";
+
+        if (m === "HDR") return renderHeaderRow(fs);
 
         // Split CORE into pre / post like Epic Proc Doc video
         if (m === "CORE") {
@@ -178,6 +189,19 @@
     $("form").innerHTML = html;
     updateNote();
     window.dispatchEvent(new CustomEvent("procdoc:render", { detail: { proc } }));
+  }
+
+  function renderHeaderRow(fs) {
+    return `<div class="epic-header-row" data-section="Procedure header">${fs
+      .map((f) => {
+        const k = key(f);
+        const lookup = f[1] === "HDR_02" || f[1] === "HDR_03";
+        const input = lookup
+          ? `<span class="lookup-wrap"><input data-input="${esc(k)}" type="text" value="${esc(v[k] ?? "")}" placeholder="Search…"><button type="button" class="lookup-btn" tabindex="-1" aria-label="Lookup">⌕</button></span>`
+          : `<input data-input="${esc(k)}" type="text" value="${esc(v[k] ?? "")}" placeholder="${f[1] === "HDR_01" ? "MM/DD/YYYY" : ""}">`;
+        return `<div class="field" data-field-id="${esc(f[1])}" data-field-label="${esc(f[2])}"><span class="label">${esc(f[2])}</span>${input}</div>`;
+      })
+      .join("")}</div>`;
   }
 
   function renderSection(m, fs, forPost) {
@@ -209,6 +233,11 @@
     return `${label}: ${value}`;
   }
 
+  function capitalize(s) {
+    const t = String(s ?? "");
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+  }
+
   function updateNote() {
     const noteEl = $("note");
     if (!proc) {
@@ -236,8 +265,9 @@
           const raw = Array.isArray(v[k]) ? v[k].join(", ") : v[k];
           const skipUnit = !f[5] || f[5] === "count" || f[5] === "numeric";
           const val = String(raw) + (skipUnit ? "" : " " + f[5]);
-          // Epic-style labels for cystostomy walkthrough
-          if (f[1] === "CYSST_01") lines.push(proseLine("Anesthesia", raw));
+          // Epic My Note: bold-ish "Label: value" (video uses bold labels)
+          if (f[1] === "SED_01") lines.push(proseLine("Sedation type", capitalize(raw)));
+          else if (f[1] === "DET_06") lines.push(proseLine("Urine characteristics", Array.isArray(v[k]) ? v[k].join(", ") : raw));
           else if (f[1] === "URINE_03") lines.push(proseLine("Urine character", raw));
           else if (f[1] === "CATH_01") lines.push(proseLine("Catheter size", String(raw) + " Fr"));
           else lines.push(proseLine(label, val));
@@ -278,7 +308,10 @@
     }
 
     note += lines.length ? lines.join("\n") : "No findings entered.";
-    noteEl.textContent = note;
+    // Render Epic-style bold labels in My Note pane
+    noteEl.innerHTML = lines.length || note.includes("\n\n")
+      ? esc(note).replace(/^([^:\n]+):/gm, "<strong>$1:</strong>")
+      : esc(note);
     noteEl.classList.toggle("placeholder", !lines.length);
     $("btn-copy").disabled = false;
     $("progress-label").textContent = `${done} of ${total} visible fields documented (not a completeness check)`;
@@ -368,15 +401,14 @@
     if (!proc) return;
     if (proc[0] === "CYSST") {
       v = {
-        CYSST_01: "Moderate sedation",
-        CYSST_02: "Simple",
-        CYSST_03: "Foley",
-        CATH_01: "24",
-        CATH_08: "1",
-        URINE_01: "Immediate",
-        URINE_03: "Dark red",
-        URINE_04: "Clear",
-        CYSST_04: "Procedure terminated at patient's request",
+        SED_01: "moderate sedation",
+        DET_01: "simple",
+        DET_02: "Foley",
+        DET_03: "24 Fr",
+        DET_04: "yes",
+        DET_05: "1",
+        DET_06: ["dark", "cloudy"],
+        POST_01: "procedure terminated at patient's request",
       };
     } else if (proc[0] === "UCIN") {
       v = {
