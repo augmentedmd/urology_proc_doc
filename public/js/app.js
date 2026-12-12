@@ -4,14 +4,15 @@
   if (!D) throw new Error("PROC_DOC_DATA missing");
 
   const SECTION_NAMES = {
+    META: "Procedure Staff and Setting",
     HDR: "Procedure Header",
     SEDATION: "Sedation",
     PROCDET: "Procedure Details",
     POSTPROC: "Post-Procedure Details",
     COMMENTS: "Comments",
     CYSST: "Procedure Details",
-    CORE: "Procedure Preparation And Outcome",
-    CATH: "Catheter Characteristics And Placement",
+    CORE: "Procedure Preparation and Outcome",
+    CATH: "Catheter Characteristics and Placement",
     URINE: "Urine Findings",
     SCOPE: "Cystoscopic Findings",
     FLOW: "Flow Measurements",
@@ -21,12 +22,28 @@
     PICK: "Procedure Selection",
   };
 
+  /** Shared on every procedure (Performed by, assistants, date/time/location). */
+  const META_FIELDS = [
+    ["META", "META_01", "Performed by", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Provider performing the procedure.", "Draft"],
+    ["META", "META_02", "Assistant(s)", "Single-select", "None/Other", null, "Confirm if applicable", "When module active", "Blank", "Select None when no assistant is present.", "Draft"],
+    ["META", "META_02a", "Assistant name(s)", "Text", null, null, "Confirm if applicable", "Assistants named", "Blank", "List assistant name(s) when not None.", "Draft"],
+    ["META", "META_03", "Date of procedure", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "MM/DD/YYYY", "Draft"],
+    ["META", "META_04", "Time of procedure", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "HH:MM", "Draft"],
+    ["META", "META_05", "Location of procedure", "Single-select", "MSH/MSSN/MSW/Ambulatory/Other", null, "Confirm if applicable", "When module active", "Blank", "Campus or setting.", "Draft"],
+    ["META", "META_06", "Other location", "Text", null, null, "Confirm if applicable", "Location other", "Blank", "Free text when Location is Other.", "Draft"],
+  ];
+
   const POST_CORE_KEYS = new Set([
     "CORE_10", "CORE_11", "CORE_12", "CORE_13", "CORE_14", "CORE_15", "CORE_16", "CORE_17", "CORE_18",
   ]);
 
   /** Modules treated as prep / consent before procedure-specific content */
-  const PREP_FIRST = ["HDR", "SEDATION", "CORE"];
+  const PREP_FIRST = ["META", "HDR", "SEDATION", "CORE"];
+
+  const TITLE_CASE_SMALL = new Set([
+    "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into",
+    "nor", "of", "on", "onto", "or", "over", "per", "the", "to", "vs", "via", "with",
+  ]);
 
   const $ = (id) => document.getElementById(id);
   let proc = null;
@@ -38,12 +55,22 @@
   function titleCase(str) {
     const s = String(str ?? "").trim();
     if (!s) return "";
+    let wordIndex = 0;
     return s
       .split(/(\s+|[-/])/g)
       .map((part) => {
         if (/^\s+$/.test(part) || part === "-" || part === "/") return part;
-        if (/^[A-Z0-9]+$/.test(part) && part.length <= 5) return part; // Fr, BCG, CPT-ish
-        return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        const lower = part.toLowerCase();
+        const isFirst = wordIndex === 0;
+        // Keep short all-caps tokens (Fr, BCG, MSH, MRN, …) unless they are small words (A, OF, …)
+        if (/^[A-Z0-9]+$/.test(part) && part.length <= 5) {
+          wordIndex++;
+          if (!isFirst && TITLE_CASE_SMALL.has(lower)) return lower;
+          return part;
+        }
+        wordIndex++;
+        if (!isFirst && TITLE_CASE_SMALL.has(lower)) return lower;
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
       })
       .join("");
   }
@@ -84,8 +111,13 @@
     );
   const has = (k, x) => (Array.isArray(v[k]) ? v[k].includes(x) : v[k] === x);
   const filled = (k) => (Array.isArray(v[k]) ? v[k].length > 0 : v[k] !== undefined && v[k] !== "");
-  const active = () => (proc ? proc[4].split(";").map((s) => s.trim()) : []);
-  const fields = () => (proc ? D.f.filter((f) => active().includes(f[0])) : []);
+  const active = () =>
+    proc ? ["META", ...proc[4].split(";").map((s) => s.trim()).filter(Boolean)] : [];
+  const fields = () => {
+    if (!proc) return [];
+    const mods = new Set(active());
+    return [...META_FIELDS, ...D.f].filter((f) => mods.has(f[0]));
+  };
   const group = (f) => (f[7].startsWith("Repeat per ") ? f[0] + "|" + f[7] : null);
   const key = (f, i = 0) => f[1] + (group(f) ? "__" + i : "");
 
@@ -114,6 +146,10 @@
         return true;
       case "Anesthesia not None":
         return filled("CORE_06") && !has("CORE_06", "None");
+      case "Assistants named":
+        return has("META_02", "Other");
+      case "Location other":
+        return has("META_05", "Other");
       case "Prophylaxis given":
         return has("CORE_08", "Given");
       case "Any complication":
@@ -199,9 +235,24 @@
 
   function sectionTitle(mod, forPost) {
     if (mod === "CORE" && forPost) return "Post-Procedure Details";
-    if (mod === "CORE" && !forPost) return "Procedure Preparation And Outcome";
+    if (mod === "CORE" && !forPost) return SECTION_NAMES.CORE;
     if (mod === "CYSST") return "Procedure Details";
     return SECTION_NAMES[mod] || "Procedure-Specific Details";
+  }
+
+  function noteHeaderHtml(procedureLabel) {
+    const lines = [
+      { label: "Patient Name", value: "@NAME@" },
+      { label: "Date of Birth", value: "@DOB@" },
+      { label: "MRN", value: "@MRN@" },
+    ];
+    if (procedureLabel) lines.push({ label: "Procedure", value: procedureLabel });
+    return lines
+      .map(
+        (ln) =>
+          `<div class="note-line note-header-line"><strong>${esc(ln.label)}:</strong> ${esc(ln.value)}</div>`
+      )
+      .join("");
   }
 
   function renderProcedurePickSection() {
@@ -223,15 +274,13 @@
   }
 
   function moduleOrder() {
-    const epicOrder = ["HDR", "SEDATION", "PROCDET", "POSTPROC", "COMMENTS"];
+    const epicOrder = ["META", "HDR", "SEDATION", "CORE", "PROCDET", "POSTPROC", "COMMENTS"];
     const mods = active();
     return mods.slice().sort((a, b) => {
-      // CORE (prep) and HDR/SEDATION first
+      // META + HDR/SEDATION/CORE prep first, then procedure-specific
       const prepA = PREP_FIRST.includes(a) ? 0 : 1;
       const prepB = PREP_FIRST.includes(b) ? 0 : 1;
       if (prepA !== prepB) return prepA - prepB;
-      if (a === "CORE" && b !== "CORE") return -1;
-      if (b === "CORE" && a !== "CORE") return 1;
       const ia = epicOrder.indexOf(a);
       const ib = epicOrder.indexOf(b);
       if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
@@ -331,10 +380,10 @@
   function updateNote() {
     const noteEl = $("note");
     if (!selectedCat) {
-      noteEl.textContent = "Select A Category To Begin Documentation.";
+      noteEl.textContent = "Select a category to begin documentation.";
       noteEl.classList.add("placeholder");
       $("btn-copy").disabled = true;
-      $("progress-label").textContent = "0 Of 0 Visible Fields Documented";
+      $("progress-label").textContent = "0 of 0 Visible Fields Documented";
       $("progress-bar").style.width = "0%";
       return;
     }
@@ -342,22 +391,17 @@
     if (!proc) {
       noteEl.innerHTML =
         `<div class="note-doc"><div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
+        noteHeaderHtml("") +
         `<div class="note-section"><div class="note-section-h"><strong>Procedure Selection</strong></div>` +
-        `<div class="note-line placeholder-line">Select A Procedure In ${esc(titleCaseLabel(selectedCat))}.</div></div></div>`;
+        `<div class="note-line placeholder-line">Select a procedure in ${esc(titleCaseLabel(selectedCat))}.</div></div></div>`;
       noteEl.classList.add("placeholder");
       $("btn-copy").disabled = true;
-      $("progress-label").textContent = "0 Of 0 Visible Fields Documented";
+      $("progress-label").textContent = "0 of 0 Visible Fields Documented";
       $("progress-bar").style.width = "0%";
       return;
     }
 
     const sections = [];
-    // Always lead with procedure selection
-    sections.push({
-      title: "Procedure Selection",
-      lines: [{ label: "Procedure", value: titleCaseLabel(proc[2]) }],
-    });
-
     const mods = moduleOrder();
     let total = 0;
     let done = 0;
@@ -396,6 +440,7 @@
     const html =
       `<div class="note-doc">` +
       `<div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
+      noteHeaderHtml(titleCaseLabel(proc[2])) +
       sections
         .map(
           (sec) =>
@@ -403,7 +448,7 @@
             sec.lines
               .map(
                 (ln) =>
-                  `<div class="note-line"><strong>${esc(ln.label)}</strong> ${esc(ln.value)}</div>`
+                  `<div class="note-line"><strong>${esc(ln.label)}:</strong> ${esc(ln.value)}</div>`
               )
               .join("") +
             `</div>`
@@ -414,7 +459,7 @@
     noteEl.innerHTML = html;
     noteEl.classList.toggle("placeholder", done === 0);
     $("btn-copy").disabled = false;
-    $("progress-label").textContent = `${done} Of ${total} Visible Fields Documented (Not A Completeness Check)`;
+    $("progress-label").textContent = `${done} of ${total} Visible Fields Documented (Not a Completeness Check)`;
     $("progress-bar").style.width = (total ? (done / total) * 100 : 0) + "%";
   }
 
@@ -422,14 +467,15 @@
     const noteEl = $("note");
     if (!proc) return noteEl.textContent || "";
     const parts = ["UROLOGY PROCEDURE NOTE", ""];
+    noteEl.querySelectorAll(".note-header-line").forEach((ln) => {
+      parts.push(ln.textContent.replace(/\s+/g, " ").trim());
+    });
+    if (noteEl.querySelector(".note-header-line")) parts.push("");
     noteEl.querySelectorAll(".note-section").forEach((sec) => {
       const h = sec.querySelector(".note-section-h");
       if (h) parts.push(h.textContent.trim());
       sec.querySelectorAll(".note-line").forEach((ln) => {
-        const strong = ln.querySelector("strong");
-        const label = strong ? strong.textContent.trim() : "";
-        const value = ln.textContent.replace(label, "").trim();
-        parts.push("  " + label + (value ? " " + value : ""));
+        parts.push("  " + ln.textContent.replace(/\s+/g, " ").trim());
       });
       parts.push("");
     });
@@ -559,6 +605,11 @@
     if (proc[0] === "CYSST") {
       v = {
         PROC_PICK: "CYSST",
+        META_01: "Michael Gorin, M.D.",
+        META_02: "None",
+        META_03: "12/12/2026",
+        META_04: "09:30",
+        META_05: "MSH",
         SED_01: "moderate sedation",
         DET_01: "simple",
         DET_02: "Foley",
@@ -571,6 +622,11 @@
     } else if (proc[0] === "UCIN") {
       v = {
         PROC_PICK: "UCIN",
+        META_01: "Michael Gorin, M.D.",
+        META_02: "None",
+        META_03: "12/12/2026",
+        META_04: "09:30",
+        META_05: "Ambulatory",
         UCIN_01: "Retention",
         UCIN_02: "Indwelling",
         UCIN_03: "Sterile",

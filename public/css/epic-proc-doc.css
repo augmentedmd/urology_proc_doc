@@ -102,7 +102,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 /* —— Three panes —— */
 .panes {
   display: grid;
-  grid-template-columns: 210px minmax(420px, 1fr) 320px;
+  /* Right My Note pane ~30% wider than original 320px (Epic density preserved) */
+  grid-template-columns: 210px minmax(420px, 1fr) 416px;
   min-height: 0;
   height: 100%;
 }
@@ -551,7 +552,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .note-body:empty::before,
 .note-body.placeholder {
   color: var(--epic-muted);
-  font-style: italic;
 }
 
 .note-doc .note-title {
@@ -582,13 +582,17 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 .note-doc .note-line strong {
   font-weight: 700;
-  margin-right: 0.35em;
+  margin-right: 0.15em;
+}
+
+.note-doc .note-header-line {
+  padding-left: 0;
+  margin-bottom: 2px;
 }
 
 .note-doc .placeholder-line {
   padding-left: 1.25em;
   color: var(--epic-muted);
-  font-style: italic;
 }
 
 .note-foot {
@@ -633,7 +637,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .status-toast.show { opacity: 1; }
 
 @media (max-width: 1100px) {
-  .panes { grid-template-columns: 180px minmax(300px, 1fr) 260px; }
+  .panes { grid-template-columns: 180px minmax(300px, 1fr) 338px; }
   .field { grid-template-columns: 120px 1fr; }
 }
 
