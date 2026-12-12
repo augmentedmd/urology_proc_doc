@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Urology Proc Doc — Epic SmartForm Mock</title>
+  <link rel="stylesheet" href="/css/epic-proc-doc.css" />
+  <link rel="stylesheet" href="/css/sticky-notes.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="workspace-bar">
+      <div class="brand">Procedure Documentation</div>
+      <nav class="tabs" aria-label="Workspace tabs">
+        <button type="button" class="tab active" data-tab="procedures">Procedures</button>
+        <button type="button" class="tab" id="tab-form" disabled>NoteWriter</button>
+      </nav>
+      <span class="demo-pill">Demo mock — not live Epic</span>
+    </header>
+
+    <div class="panes">
+      <!-- Left: patient context + navigation -->
+      <aside class="pane pane-left" id="pane-left">
+        <div class="patient-card">
+          <div class="patient-name">DEMO, PATIENT A</div>
+          <div class="patient-meta">
+            <div><strong>48 Y</strong> · Male</div>
+            <div>DOB: 03/14/1977</div>
+            <div>MRN: <strong>000987654</strong></div>
+            <div>Enc: Urology Clinic</div>
+          </div>
+        </div>
+
+        <div class="side-nav">
+          <div class="side-nav-title">Chart</div>
+          <button type="button" class="side-link active" data-side="procedures">
+            Procedures <span class="req-dot" title="Required documentation"></span>
+          </button>
+          <button type="button" class="side-link" data-side="providers">
+            Providers <span class="req-dot" title="Required"></span>
+          </button>
+          <button type="button" class="side-link" data-side="diagnosis">
+            Diagnosis <span class="req-dot" title="Required"></span>
+          </button>
+          <button type="button" class="side-link" data-side="orders">Orders</button>
+
+          <div class="side-nav-title">Categories / procedures</div>
+          <div class="search-wrap">
+            <input id="search" type="search" placeholder="Find procedure…" autocomplete="off" />
+          </div>
+          <div class="proc-list" id="proc-list"></div>
+        </div>
+      </aside>
+
+      <!-- Center: NoteWriter -->
+      <main class="pane pane-center" id="pane-center">
+        <div class="action-bar">
+          <button type="button" class="toolbar-btn" id="btn-back" hidden>← Procedures</button>
+          <span id="action-title" style="font-weight:600;color:#005a9c">Select a category</span>
+          <span class="spacer"></span>
+          <button type="button" class="toolbar-btn" id="btn-sample" hidden>Load sample</button>
+          <button type="button" class="toolbar-btn danger" id="btn-reset" hidden>Clear</button>
+          <button type="button" class="toolbar-btn" title="Mock only">View Charges</button>
+          <button type="button" class="toolbar-btn" title="Mock only">Providers</button>
+          <button type="button" class="toolbar-btn" title="Mock only">Surveys</button>
+        </div>
+        <div class="center-scroll" id="center-scroll">
+          <div id="picker-view"></div>
+          <div id="form-view" class="hide">
+            <h1 class="form-title" id="form-title">Procedure</h1>
+            <p class="form-sub" id="form-meta"></p>
+            <p class="spec-hint" id="form-spec"></p>
+            <div id="form"></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right: My Note -->
+      <aside class="pane pane-right" id="pane-right">
+        <div class="note-head">
+          <h2>My Note</h2>
+          <div>
+            <button type="button" class="toolbar-btn" id="btn-copy" disabled>Copy</button>
+          </div>
+        </div>
+        <div class="note-body placeholder" id="note">Select a procedure to begin documentation.</div>
+        <div class="note-foot">
+          <div id="progress-label">0 of 0 visible fields documented</div>
+          <div class="progress-track"><div id="progress-bar"></div></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Sticky-note testing overlay (not Epic chrome) -->
+  <div class="feedback-toolbar" id="feedback-toolbar">
+    <button type="button" class="fb-btn" id="btn-sticky-mode" title="Place feedback sticky notes on the form">
+      + Sticky note
+    </button>
+    <a class="fb-btn link" href="/review.html">Review suggestions</a>
+    <span class="fb-hint" id="sticky-hint"></span>
+  </div>
+  <div class="status-toast" id="toast"></div>
+
+  <dialog id="sticky-dialog">
+    <form method="dialog" id="sticky-form">
+      <h3 id="sticky-dialog-title">Sticky note feedback</h3>
+      <label>Comment
+        <textarea id="sticky-text" rows="4" required placeholder="What should change here for Epic build?"></textarea>
+      </label>
+      <label>Your name (optional)
+        <input id="sticky-author" type="text" placeholder="e.g. Michael / tester initials" maxlength="120" />
+      </label>
+      <p class="sticky-dialog-meta" id="sticky-anchor-meta"></p>
+      <div class="sticky-dialog-actions">
+        <button type="submit" value="save" class="fb-btn primary">Save</button>
+        <button type="submit" value="cancel" class="fb-btn">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/js/data.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/sticky-notes.js"></script>
+</body>
+</html>

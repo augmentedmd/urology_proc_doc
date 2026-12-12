@@ -1,0 +1,159 @@
+/* Tester sticky-note overlay — intentionally NOT Epic chrome */
+
+.feedback-toolbar {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  background: rgba(33, 37, 41, 0.92);
+  color: #fff;
+  padding: 8px 10px;
+  border-radius: 4px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+  max-width: min(420px, calc(100vw - 24px));
+}
+
+.fb-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #fff;
+  font: 600 11px/1.2 "Segoe UI", Tahoma, Arial, sans-serif;
+  padding: 5px 9px;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.fb-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.fb-btn.primary { background: #f6e27a; color: #3a2f00; border-color: #e0c84a; }
+.fb-btn.primary:hover { background: #ffe98a; }
+.fb-btn.link { display: inline-block; }
+.fb-hint { font-size: 10px; opacity: 0.85; }
+
+.feedback-toolbar.placing {
+  outline: 2px solid #f6e27a;
+}
+
+body.sticky-placing {
+  cursor: crosshair;
+}
+
+body.sticky-placing .pane-center {
+  outline: 2px dashed rgba(246, 226, 122, 0.8);
+  outline-offset: -2px;
+}
+
+.sticky-host {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.sticky-note {
+  position: absolute;
+  width: 180px;
+  min-height: 110px;
+  background: #fff3a1;
+  border: 1px solid #e0c84a;
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.12);
+  padding: 6px 8px 8px;
+  font: 11px/1.35 "Segoe UI", Tahoma, Arial, sans-serif;
+  color: #2a2408;
+  pointer-events: auto;
+  cursor: grab;
+  z-index: 41;
+  transform: translate(-8px, -8px);
+  user-select: none;
+}
+
+.sticky-note:active { cursor: grabbing; }
+.sticky-note.flash { animation: sticky-flash 1.2s ease; }
+
+@keyframes sticky-flash {
+  0%, 100% { box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.12); }
+  50% { box-shadow: 0 0 0 3px #005a9c, 2px 3px 0 rgba(0, 0, 0, 0.12); }
+}
+
+.sticky-note .sticky-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.sticky-note .sticky-author {
+  font-weight: 700;
+  font-size: 10px;
+  color: #5a4a10;
+}
+
+.sticky-note .sticky-time {
+  font-size: 9px;
+  color: #7a6a30;
+}
+
+.sticky-note .sticky-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0 0 6px;
+}
+
+.sticky-note .sticky-anchor {
+  font-size: 9px;
+  color: #6a5a20;
+  margin-bottom: 6px;
+}
+
+.sticky-note .sticky-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.sticky-note .sticky-actions button {
+  appearance: none;
+  border: 1px solid #c9b44a;
+  background: rgba(255, 255, 255, 0.55);
+  font: 600 10px/1 "Segoe UI", Tahoma, Arial, sans-serif;
+  padding: 3px 6px;
+  border-radius: 2px;
+  cursor: pointer;
+  color: #3a2f00;
+}
+
+#sticky-dialog {
+  border: 1px solid #c0c8d0;
+  border-radius: 4px;
+  padding: 0;
+  width: min(420px, calc(100vw - 24px));
+  font: 12px/1.4 "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+#sticky-dialog::backdrop { background: rgba(20, 30, 40, 0.35); }
+
+#sticky-form { padding: 14px 16px 16px; }
+#sticky-form h3 { margin: 0 0 10px; color: #005a9c; font-size: 14px; }
+#sticky-form label { display: block; margin: 0 0 10px; font-weight: 600; color: #3a4450; }
+#sticky-form textarea,
+#sticky-form input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid #c0c8d0;
+  border-radius: 2px;
+  padding: 6px 8px;
+}
+.sticky-dialog-meta { font-size: 11px; color: #5c6b7a; margin: 0 0 12px; }
+.sticky-dialog-actions { display: flex; gap: 8px; }
+.sticky-dialog-actions .fb-btn { color: #1a1a1a; border-color: #c0c8d0; background: #fff; }
+.sticky-dialog-actions .fb-btn.primary { background: #005a9c; color: #fff; border-color: #005a9c; }

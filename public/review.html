@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sticky note review — Urology Proc Doc</title>
+  <link rel="stylesheet" href="/css/epic-proc-doc.css" />
+  <link rel="stylesheet" href="/css/sticky-notes.css" />
+  <style>
+    .review-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
+    .review-wrap h1 { color: var(--epic-accent); font-size: 20px; margin: 0 0 4px; }
+    .review-wrap .sub { color: var(--epic-muted); margin: 0 0 16px; }
+    .review-card {
+      border: 1px solid var(--epic-border);
+      background: #fff;
+      margin: 0 0 10px;
+      padding: 10px 12px;
+    }
+    .review-card .meta { font-size: 11px; color: var(--epic-muted); margin-bottom: 6px; }
+    .review-card .text { white-space: pre-wrap; font-size: 13px; line-height: 1.4; }
+    .review-card .anchor { margin-top: 8px; font-size: 11px; color: var(--epic-label); }
+    .review-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .empty { padding: 24px; border: 1px dashed var(--epic-border); color: var(--epic-muted); background: #fff; }
+  </style>
+</head>
+<body style="background:var(--epic-bg)">
+  <header class="workspace-bar">
+    <div class="brand">Procedure Documentation</div>
+    <nav class="tabs">
+      <a class="tab" href="/">← Back to mock</a>
+      <span class="tab active">Suggestion review</span>
+    </nav>
+    <span class="demo-pill">Tester feedback (not Epic)</span>
+  </header>
+  <div class="review-wrap">
+    <h1>Sticky note suggestions</h1>
+    <p class="sub">All tester stickies persisted for Michael’s Epic builder handoff review.</p>
+    <div id="list"><p class="empty">Loading…</p></div>
+  </div>
+  <script>
+    const list = document.getElementById("list");
+    const fmt = (iso) => {
+      try {
+        return new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET";
+      } catch { return iso; }
+    };
+    async function load() {
+      try {
+        const res = await fetch("/api/notes");
+        const data = await res.json();
+        const notes = data.notes || [];
+        if (!notes.length) {
+          list.innerHTML = '<p class="empty">No sticky notes yet. Open the mock, click “+ Sticky note”, then click a field or area.</p>';
+          return;
+        }
+        list.innerHTML = notes.map((n) => {
+          const a = n.anchor || {};
+          const href = `/?proc=${encodeURIComponent(a.procedureCode || "")}&note=${encodeURIComponent(n.id)}`;
+          return `<article class="review-card" data-id="${n.id}">
+            <div class="meta"><strong>${escapeHtml(n.author || "Anonymous")}</strong> · ${fmt(n.updatedAt || n.createdAt)}</div>
+            <div class="text">${escapeHtml(n.text)}</div>
+            <div class="anchor">
+              ${a.procedureName || a.procedureCode || "Procedure"} ·
+              ${a.section ? escapeHtml(a.section) + " · " : ""}
+              ${a.fieldLabel ? escapeHtml(a.fieldLabel) : "Area click"} ·
+              pos ${(Math.round((a.xPct||0)*1000)/10)}%, ${(Math.round((a.yPct||0)*1000)/10)}%
+            </div>
+            <div class="review-actions">
+              <a class="fb-btn link" href="${href}">Open in mock</a>
+              <button type="button" class="fb-btn" data-del="${n.id}">Delete</button>
+            </div>
+          </article>`;
+        }).join("");
+      } catch (e) {
+        list.innerHTML = `<p class="empty">Could not load notes. Is the Worker running? ${escapeHtml(e.message)}</p>`;
+      }
+    }
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+    }
+    list.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-del]");
+      if (!btn) return;
+      if (!confirm("Delete this sticky note?")) return;
+      await fetch("/api/notes/" + encodeURIComponent(btn.dataset.del), { method: "DELETE" });
+      load();
+    });
+    load();
+  </script>
+</body>
+</html>

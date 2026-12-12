@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "urology-proc-doc",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-12",
+  "upload_source_maps": true,
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "NOTES",
+      // Replace with real id from: npx wrangler kv namespace create NOTES
+      // Local `wrangler dev` simulates KV with this placeholder.
+      "id": "00000000000000000000000000000000"
+    }
+  ]
+}
