@@ -387,21 +387,23 @@ button, input, textarea, select { font: inherit; color: inherit; }
   transform: translateY(-40%);
 }
 
-.epic-header-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(140px, 1fr));
-  gap: 4px 12px;
-  padding: 6px 8px 8px;
-  margin-bottom: 8px;
+/* Staff/setting — no section header; same density as Procedure pick fields */
+.meta-fields {
   border: 1px solid var(--epic-border);
-  background: #fafbfd;
+  margin: 0 0 8px;
+  background: #fff;
 }
 
-.epic-header-row .field {
-  border-bottom: 0;
-  padding: 2px 0;
-  grid-template-columns: auto 1fr;
-  align-items: center;
+.field input[type="date"],
+.field input[type="time"] {
+  width: 100%;
+  max-width: 200px;
+  border: 1px solid var(--epic-border);
+  border-radius: var(--epic-radius);
+  padding: 3px 6px;
+  font-size: 11px;
+  background: #fff;
+  min-height: 22px;
 }
 
 .field {
@@ -555,9 +557,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 }
 
 .note-doc .note-title {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 13px;
   letter-spacing: 0.02em;
+  line-height: 1.35;
 }
 
 .note-doc .note-title u {
@@ -565,19 +568,30 @@ button, input, textarea, select { font: inherit; color: inherit; }
   text-underline-offset: 2px;
 }
 
+/* Blank line between title and patient-name header block */
+.note-doc .note-header-block {
+  margin-top: 1.35em;
+  line-height: 1.35;
+}
+
 .note-doc .note-section {
-  margin: 0 0 10px;
+  /* Blank line before each standalone subsection header */
+  margin: 1.35em 0 0;
+  line-height: 1.35;
 }
 
 .note-doc .note-section-h {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 12px;
+  line-height: 1.35;
 }
 
 .note-doc .note-line {
-  margin: 0 0 2px;
+  /* Single-paragraph spacing between Field: answer lines */
+  margin: 0;
   padding-left: 1.25em;
   text-indent: 0;
+  line-height: 1.35;
 }
 
 .note-doc .note-line strong {
@@ -587,7 +601,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 .note-doc .note-header-line {
   padding-left: 0;
-  margin-bottom: 2px;
+  margin: 0;
+  line-height: 1.35;
 }
 
 .note-doc .placeholder-line {
