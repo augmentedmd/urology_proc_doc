@@ -3,37 +3,45 @@
   const D = window.PROC_DOC_DATA;
   if (!D) throw new Error("PROC_DOC_DATA missing");
 
-  const SECTION_NAMES = {
-    META: "Procedure Staff and Setting",
-    SEDATION: "Sedation",
-    PROCDET: "Procedure Details",
-    POSTPROC: "Post-Procedure Details",
-    COMMENTS: "Comments",
-    CYSST: "Procedure Details",
-    CORE: "Procedure Preparation and Outcome",
-    CATH: "Catheter Characteristics and Placement",
-    URINE: "Urine Findings",
-    SCOPE: "Cystoscopic Findings",
-    FLOW: "Flow Measurements",
-    IMAGE: "Imaging Documentation",
-    DRUG: "Medication Administration",
-    LESION: "Lesion Characterization",
-    PICK: "Procedure Selection",
-  };
+  /** My Note + form section headers — match uploads/note-section-template.png */
+  const NOTE_SECTIONS = [
+    "PATIENT IDENTIFICATION",
+    "PROCEDURAL INFORMATION",
+    "PREPROCEDURE PREPARATION",
+    "PROCEDURE",
+    "POSTPROCEDURE MANAGEMENT",
+  ];
 
   /**
-   * Shared staff/setting fields — order: Location → Performed by → Assistant(s) → Date → Time.
-   * Rendered like Procedure (no standalone section header). Native date/time selectors.
+   * Shared procedural fields — Location → Proceduralist → Assistant(s) → Date → Time → diagnoses.
+   * Native date/time selectors. Other cascades never print "Other".
    */
   const META_FIELDS = [
     ["META", "META_05", "Location of procedure", "Single-select", "MSH/MSSN/MSW/Ambulatory/Other", null, "Confirm if applicable", "When module active", "Blank", "Campus or setting.", "Draft"],
     ["META", "META_06", "Other location", "Text", null, null, "Confirm if applicable", "Location other", "Blank", "Free text when Location is Other.", "Draft"],
-    ["META", "META_01", "Performed by", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Provider performing the procedure.", "Draft"],
+    ["META", "META_01", "Proceduralist", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Provider performing the procedure.", "Draft"],
     ["META", "META_02", "Assistant(s)", "Single-select", "None/Other", null, "Confirm if applicable", "When module active", "Blank", "Select None when no assistant is present.", "Draft"],
     ["META", "META_02a", "Assistant name(s)", "Text", null, null, "Confirm if applicable", "Assistants named", "Blank", "List assistant name(s) when not None.", "Draft"],
     ["META", "META_03", "Date of procedure", "Date", null, null, "Confirm if applicable", "When module active", "Blank", "Native date selector.", "Draft"],
     ["META", "META_04", "Time of procedure", "Time", null, null, "Confirm if applicable", "When module active", "Blank", "Native time selector.", "Draft"],
+    ["META", "META_07", "Preprocedure diagnosis", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Diagnosis before the procedure.", "Draft"],
+    ["META", "META_08", "Postprocedure diagnosis", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Diagnosis after the procedure.", "Draft"],
   ];
+
+  /** Template-standard fields present on every procedure (STD module always active). */
+  const STD_FIELDS = [
+    ["STD", "STD_01", "Medications administered", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Medications given for the procedure.", "Draft"],
+    ["STD", "STD_02", "Description of procedure", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Narrative description of what was done.", "Draft"],
+    ["STD", "STD_03", "Findings", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Key findings.", "Draft"],
+    ["STD", "STD_04", "Implants / devices", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Implants or devices placed or used.", "Draft"],
+    ["STD", "STD_05", "Estimated blood loss", "Text", null, null, "Confirm if applicable", "When module active", "Blank", "Estimated blood loss.", "Draft"],
+  ];
+
+  /** Display label overrides (Title Case applied at render). */
+  const LABEL_OVERRIDES = {
+    CORE_02: "Informed Consent",
+    CORE_03: "Procedural Time-Out",
+  };
 
   /** Parent field → cascade free-text field when "Other" is selected (never print "Other" in the note). */
   const OTHER_CASCADE = {
@@ -42,7 +50,7 @@
   };
 
   const AUTO_OTHER_FIELDS = [];
-  for (const f of [...META_FIELDS, ...D.f]) {
+  for (const f of [...META_FIELDS, ...STD_FIELDS, ...D.f]) {
     const id = f[1];
     if (OTHER_CASCADE[id]) continue;
     if (f[3] !== "Single-select" && f[3] !== "Multi-select") continue;
@@ -66,15 +74,62 @@
     ]);
   }
 
+  /** CORE keys that belong under PROCEDURE (not post). */
+  const PROC_CORE_KEYS = new Set(["CORE_12", "CORE_13", "CORE_14", "CORE_15"]);
+
+  /** CORE keys that belong under POSTPROCEDURE MANAGEMENT. */
   const POST_CORE_KEYS = new Set([
-    "CORE_10", "CORE_11", "CORE_12", "CORE_13", "CORE_14", "CORE_15", "CORE_16", "CORE_17", "CORE_18",
+    "CORE_10", "CORE_11", "CORE_16", "CORE_17", "CORE_18",
+  ]);
+
+  /** CORE keys that belong under PREPROCEDURE PREPARATION. */
+  const PREP_CORE_KEYS = new Set([
+    "CORE_02", "CORE_03", "CORE_04", "CORE_05", "CORE_06", "CORE_07", "CORE_08", "CORE_09",
   ]);
 
   /** Cystostomy keeps its own sedation/details; only Consent + Time-out from CORE. */
   const CYSST_CORE_KEYS = new Set(["CORE_02", "CORE_03"]);
 
-  /** Modules treated as prep / consent before procedure-specific content */
-  const PREP_FIRST = ["META", "SEDATION", "CORE"];
+  /** Field sort within a note/form section (lower = earlier). */
+  const FIELD_SORT = {
+    META_05: 10,
+    META_06: 11,
+    META_01: 20,
+    META_02: 30,
+    META_02a: 31,
+    META_03: 40,
+    META_04: 41,
+    META_07: 50,
+    META_08: 51,
+    CORE_01: 60,
+    CORE_02: 10,
+    CORE_03: 20,
+    CORE_04: 30,
+    CORE_05: 40,
+    CORE_06: 50,
+    CORE_07: 51,
+    SED_01: 52,
+    SED_02: 53,
+    SED_03: 54,
+    CORE_08: 60,
+    CORE_09: 61,
+    STD_01: 70,
+    STD_02: 10,
+    STD_03: 20,
+    CORE_14: 80,
+    CORE_15: 81,
+    STD_04: 90,
+    STD_05: 100,
+    CORE_12: 110,
+    CORE_13: 111,
+    CORE_10: 10,
+    CORE_11: 20,
+    POST_01: 30,
+    CORE_16: 40,
+    CORE_17: 50,
+    CORE_18: 60,
+    COM_01: 70,
+  };
 
   const TITLE_CASE_SMALL = new Set([
     "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into",
@@ -162,11 +217,15 @@
   const has = (k, x) => (Array.isArray(v[k]) ? v[k].includes(x) : v[k] === x);
   const filled = (k) => (Array.isArray(v[k]) ? v[k].length > 0 : v[k] !== undefined && v[k] !== "");
   const active = () =>
-    proc ? ["META", ...proc[4].split(";").map((s) => s.trim()).filter(Boolean)] : [];
+    proc
+      ? ["META", "STD", ...proc[4].split(";").map((s) => s.trim()).filter(Boolean)]
+      : [];
   const fields = () => {
     if (!proc) return [];
     const mods = new Set(active());
-    return [...META_FIELDS, ...D.f, ...AUTO_OTHER_FIELDS].filter((f) => mods.has(f[0]));
+    return [...META_FIELDS, ...STD_FIELDS, ...D.f, ...AUTO_OTHER_FIELDS].filter((f) =>
+      mods.has(f[0])
+    );
   };
   const group = (f) => (f[7].startsWith("Repeat per ") ? f[0] + "|" + f[7] : null);
   const key = (f, i = 0) => f[1] + (group(f) ? "__" + i : "");
@@ -176,6 +235,68 @@
     if (!parent) return false;
     return has(parent, "Other");
   };
+
+  function fieldLabel(f) {
+    return LABEL_OVERRIDES[f[1]] || f[2];
+  }
+
+  /** Map a field into one of the five template note/form sections. */
+  function fieldSection(f) {
+    const [m, id] = f;
+    if (m === "META" || id === "CORE_01") return "PROCEDURAL INFORMATION";
+    if (m === "SEDATION" || PREP_CORE_KEYS.has(id) || id === "STD_01") return "PREPROCEDURE PREPARATION";
+    if (POST_CORE_KEYS.has(id) || m === "POSTPROC" || m === "COMMENTS") return "POSTPROCEDURE MANAGEMENT";
+    if (PROC_CORE_KEYS.has(id) || id === "STD_02" || id === "STD_03" || id === "STD_04" || id === "STD_05")
+      return "PROCEDURE";
+    // Remaining CORE (should not happen) and all procedure-specific modules
+    if (m === "CORE") return "PREPROCEDURE PREPARATION";
+    return "PROCEDURE";
+  }
+
+  function sortFields(fs) {
+    return fs.slice().sort((a, b) => {
+      const sa = FIELD_SORT[a[1]];
+      const sb = FIELD_SORT[b[1]];
+      const aKnown = sa !== undefined;
+      const bKnown = sb !== undefined;
+      // Known template order first; unknown (procedure-specific) between Findings and Specimens
+      const aRank = aKnown ? sa : a[0] === "STD" || a[0] === "CORE" ? sa : 50;
+      const bRank = bKnown ? sb : b[0] === "STD" || b[0] === "CORE" ? sb : 50;
+      if (!aKnown && !bKnown) {
+        // Keep module order then id for procedure-specific clusters
+        if (a[0] !== b[0]) return a[0].localeCompare(b[0]);
+        return a[1].localeCompare(b[1]);
+      }
+      if (aRank !== bRank) return aRank - bRank;
+      return a[1].localeCompare(b[1]);
+    });
+  }
+
+  /** Procedure-specific fields slot between Findings (20) and Specimens (80). */
+  function sortProcedureFields(fs) {
+    const head = [];
+    const mid = [];
+    const tail = [];
+    for (const f of fs) {
+      const id = f[1];
+      if (id === "STD_02" || id === "STD_03") head.push(f);
+      else if (
+        PROC_CORE_KEYS.has(id) ||
+        id === "STD_04" ||
+        id === "STD_05"
+      )
+        tail.push(f);
+      else mid.push(f);
+    }
+    const bySort = (a, b) => (FIELD_SORT[a[1]] ?? 0) - (FIELD_SORT[b[1]] ?? 0) || a[1].localeCompare(b[1]);
+    head.sort(bySort);
+    mid.sort((a, b) => {
+      if (a[0] !== b[0]) return a[0].localeCompare(b[0]);
+      return a[1].localeCompare(b[1]);
+    });
+    tail.sort(bySort);
+    return [...head, ...mid, ...tail];
+  }
 
   function toast(msg) {
     const el = $("toast");
@@ -275,9 +396,9 @@
   }
 
   function control(f, i = 0) {
-    const [, id, label, type, opts, unit] = f;
+    const [, id, , type, opts, unit] = f;
     const k = key(f, i);
-    const displayLabel = titleCaseLabel(label);
+    const displayLabel = titleCaseLabel(fieldLabel(f));
     let options = opts ? opts.split("/") : [];
     if (id === "CATH_01") options = ["8", "10", "12", "14", "16", "18", "20", "22", "24", "26", "28"];
     let body;
@@ -299,30 +420,26 @@
     return `<div class="field" data-field-id="${esc(id)}" data-field-label="${esc(displayLabel)}"><span class="label">${esc(displayLabel)}${unit ? ` <span class="unit">(${esc(unit)})</span>` : ""}</span>${body}</div>`;
   }
 
-  function sectionTitle(mod, forPost) {
-    if (mod === "CORE" && forPost) return "Post-Procedure Details";
-    if (mod === "CORE" && !forPost) {
-      // Cystostomy only wires Consent + Time-out from CORE
-      if (proc?.[0] === "CYSST") return "Consent and Time-Out";
-      return SECTION_NAMES.CORE;
-    }
-    if (mod === "CYSST") return "Procedure Details";
-    return SECTION_NAMES[mod] || "Procedure-Specific Details";
-  }
-
-  function noteHeaderHtml(procedureLabel) {
-    const lines = [
+  function patientIdLines() {
+    return [
       { label: "Patient Name", value: "@NAME@" },
       { label: "Date of Birth", value: "@DOB@" },
-      { label: "MRN", value: "@MRN@" },
+      { label: "Medical Record Number", value: "@MRN@" },
     ];
-    if (procedureLabel) lines.push({ label: "Procedure", value: procedureLabel });
-    return lines
-      .map(
-        (ln) =>
-          `<div class="note-line note-header-line"><strong>${esc(ln.label)}:</strong> ${esc(ln.value)}</div>`
-      )
-      .join("");
+  }
+
+  function noteSectionHtml(title, lines, { alwaysShow } = {}) {
+    if (!alwaysShow && !lines.length) return "";
+    return (
+      `<div class="note-section"><div class="note-section-h">${esc(title)}</div>` +
+      lines
+        .map(
+          (ln) =>
+            `<div class="note-line"><strong>${esc(ln.label)}:</strong> ${esc(ln.value)}</div>`
+        )
+        .join("") +
+      `</div>`
+    );
   }
 
   function renderProcedurePickSection() {
@@ -343,36 +460,14 @@
     </section>`;
   }
 
-  function moduleOrder() {
-    const epicOrder = ["META", "CORE", "SEDATION", "PROCDET", "POSTPROC", "COMMENTS"];
-    const mods = active();
-    return mods.slice().sort((a, b) => {
-      // META + CORE (consent/timeout) + SEDATION prep first, then procedure-specific
-      const prepA = PREP_FIRST.includes(a) ? 0 : 1;
-      const prepB = PREP_FIRST.includes(b) ? 0 : 1;
-      if (prepA !== prepB) return prepA - prepB;
-      const ia = epicOrder.indexOf(a);
-      const ib = epicOrder.indexOf(b);
-      if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      // Procedure-specific module after shared prep, before leftover libraries
-      if (a === proc[0]) return -1;
-      if (b === proc[0]) return 1;
-      return a.localeCompare(b);
+  function fieldsForSection(sectionName) {
+    const all = fields().filter((f) => {
+      if (!visible(f)) return false;
+      if (f[0] === "CORE" && proc?.[0] === "CYSST" && !CYSST_CORE_KEYS.has(f[1])) return false;
+      return fieldSection(f) === sectionName;
     });
-  }
-
-  function filterModuleFields(m, fs) {
-    if (m === "CORE" && proc?.[0] === "CYSST") {
-      return fs.filter((f) => CYSST_CORE_KEYS.has(f[1]));
-    }
-    return fs;
-  }
-
-  /** Staff/setting fields without a standalone section header (same pattern as Procedure name). */
-  function renderMetaFields() {
-    const fs = fields().filter((f) => f[0] === "META" && visible(f));
-    if (!fs.length) return "";
-    return `<div class="meta-fields" data-section="Procedure Staff and Setting">${fs.map((f) => control(f)).join("")}</div>`;
+    if (sectionName === "PROCEDURE") return sortProcedureFields(all);
+    return sortFields(all);
   }
 
   function renderForm() {
@@ -384,38 +479,17 @@
       : `${catTitle} · Select Procedure · Draft SmartForm`;
     $("form-spec").textContent = proc
       ? proc[6] || ""
-      : "First question: choose the individual procedure in this category. Staff and setting, then consent and time-out, follow next.";
+      : "First question: choose the individual procedure in this category. Then procedural information, preprocedure preparation, procedure, and postprocedure management.";
     $("btn-sample").hidden = !proc || (proc[0] !== "UCIN" && proc[0] !== "CYSST");
     $("action-title").textContent = proc ? titleCaseLabel(proc[2]) : catTitle;
 
     let html = renderProcedurePickSection();
 
     if (proc) {
-      html += renderMetaFields();
-      const mods = moduleOrder().filter((m) => m !== "META");
-      let corePostHtml = "";
-      html += mods
-        .map((m) => {
-          let fs = filterModuleFields(
-            m,
-            fields().filter((f) => f[0] === m && visible(f))
-          );
-          if (!fs.length) return "";
-
-          // CORE prep first; defer CORE post until after procedure-specific modules
-          if (m === "CORE") {
-            if (proc[0] === "CYSST") {
-              return renderSection(m, fs, false);
-            }
-            const pre = fs.filter((f) => !POST_CORE_KEYS.has(f[1]));
-            const post = fs.filter((f) => POST_CORE_KEYS.has(f[1]));
-            corePostHtml = renderSection(m, post, true);
-            return renderSection(m, pre, false);
-          }
-          return renderSection(m, fs, false);
-        })
-        .join("");
-      html += corePostHtml;
+      for (const title of NOTE_SECTIONS) {
+        if (title === "PATIENT IDENTIFICATION") continue;
+        html += renderSection(title, fieldsForSection(title));
+      }
     }
 
     $("form").innerHTML = html;
@@ -423,9 +497,8 @@
     window.dispatchEvent(new CustomEvent("procdoc:render", { detail: { proc, category: selectedCat } }));
   }
 
-  function renderSection(m, fs, forPost) {
+  function renderSection(title, fs) {
     if (!fs.length) return "";
-    const title = sectionTitle(m, forPost);
     const seen = new Set();
     const body = fs
       .map((f) => {
@@ -505,7 +578,8 @@
     if (!proc) {
       noteEl.innerHTML =
         `<div class="note-doc"><div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
-        `<div class="note-header-block">${noteHeaderHtml("")}</div></div>`;
+        noteSectionHtml("PATIENT IDENTIFICATION", patientIdLines(), { alwaysShow: true }) +
+        `</div>`;
       noteEl.classList.add("placeholder");
       $("btn-copy").disabled = true;
       $("progress-label").textContent = "0 of 0 Visible Fields Documented";
@@ -513,13 +587,11 @@
       return;
     }
 
-    const sections = [];
-    const metaLines = [];
-    const mods = moduleOrder();
     let total = 0;
     let done = 0;
 
-    function pushFieldLines(fsList, into) {
+    function collectLines(fsList) {
+      const into = [];
       for (const f of fsList) {
         if (isCascadeField(f[1])) continue; // folded into parent "Other" value
         const g = group(f);
@@ -527,7 +599,7 @@
           const k = key(f, i);
           total++;
           if (!filled(k)) continue;
-          // If Other selected but cascade empty, still count progress on parent once cascade filled
+          // If Other selected but cascade empty, skip until cascade filled
           if (OTHER_CASCADE[f[1]]) {
             const raw = v[k];
             const isOther = raw === "Other" || (Array.isArray(raw) && raw.includes("Other"));
@@ -535,76 +607,36 @@
           }
           done++;
           const label =
-            titleCaseLabel(f[2]) +
+            titleCaseLabel(fieldLabel(f)) +
             (g ? " (" + titleCaseLabel(g.split("|")[1].replace("Repeat per ", "")) + " " + (i + 1) + ")" : "");
           const value = formatAnswer(f, v[k]);
           if (!value) continue;
           into.push({ label, value });
         }
       }
+      return into;
     }
 
-    function pushSection(title, fsList) {
-      const lines = [];
-      pushFieldLines(fsList, lines);
-      if (lines.length) sections.push({ title, lines });
-    }
-
-    let deferredPost = null;
-    for (const m of mods) {
-      let fs = filterModuleFields(
-        m,
-        fields().filter((f) => f[0] === m && visible(f))
-      );
-      if (!fs.length) continue;
-      if (m === "META") {
-        pushFieldLines(fs, metaLines);
-        continue;
-      }
-      if (m === "CORE") {
-        if (proc[0] === "CYSST") {
-          pushSection(sectionTitle(m, false), fs);
-        } else {
-          pushSection(
-            sectionTitle(m, false),
-            fs.filter((f) => !POST_CORE_KEYS.has(f[1]))
-          );
-          deferredPost = fs.filter((f) => POST_CORE_KEYS.has(f[1]));
-        }
-      } else {
-        pushSection(sectionTitle(m, false), fs);
-      }
-    }
-    if (deferredPost) pushSection(sectionTitle("CORE", true), deferredPost);
+    const proceduralLines = [
+      { label: "Procedure", value: titleCaseLabel(proc[2]) },
+      ...collectLines(fieldsForSection("PROCEDURAL INFORMATION")),
+    ];
+    const prepLines = collectLines(fieldsForSection("PREPROCEDURE PREPARATION"));
+    const procLines = collectLines(fieldsForSection("PROCEDURE"));
+    const postLines = collectLines(fieldsForSection("POSTPROCEDURE MANAGEMENT"));
 
     const html =
       `<div class="note-doc">` +
       `<div class="note-title"><strong><u>UROLOGY PROCEDURE NOTE</u></strong></div>` +
-      `<div class="note-header-block">${noteHeaderHtml(titleCaseLabel(proc[2]))}` +
-      metaLines
-        .map(
-          (ln) =>
-            `<div class="note-line note-header-line"><strong>${esc(ln.label)}:</strong> ${esc(ln.value)}</div>`
-        )
-        .join("") +
-      `</div>` +
-      sections
-        .map(
-          (sec) =>
-            `<div class="note-section"><div class="note-section-h"><strong>${esc(sec.title)}</strong></div>` +
-            sec.lines
-              .map(
-                (ln) =>
-                  `<div class="note-line"><strong>${esc(ln.label)}:</strong> ${esc(ln.value)}</div>`
-              )
-              .join("") +
-            `</div>`
-        )
-        .join("") +
+      noteSectionHtml("PATIENT IDENTIFICATION", patientIdLines(), { alwaysShow: true }) +
+      noteSectionHtml("PROCEDURAL INFORMATION", proceduralLines, { alwaysShow: true }) +
+      noteSectionHtml("PREPROCEDURE PREPARATION", prepLines) +
+      noteSectionHtml("PROCEDURE", procLines) +
+      noteSectionHtml("POSTPROCEDURE MANAGEMENT", postLines) +
       `</div>`;
 
     noteEl.innerHTML = html;
-    noteEl.classList.toggle("placeholder", done === 0 && !metaLines.length);
+    noteEl.classList.toggle("placeholder", done === 0);
     $("btn-copy").disabled = false;
     $("progress-label").textContent = `${done} of ${total} Visible Fields Documented (Not a Completeness Check)`;
     $("progress-bar").style.width = (total ? (done / total) * 100 : 0) + "%";
@@ -612,20 +644,13 @@
 
   function notePlainText() {
     const noteEl = $("note");
-    if (!proc) return noteEl.textContent || "";
+    if (!proc && !selectedCat) return noteEl.textContent || "";
     const out = ["UROLOGY PROCEDURE NOTE", ""];
-    const headerBlock = noteEl.querySelector(".note-header-block");
-    if (headerBlock) {
-      headerBlock.querySelectorAll(".note-header-line").forEach((ln) => {
-        out.push(ln.textContent.replace(/\s+/g, " ").trim());
-      });
-      out.push("");
-    }
     noteEl.querySelectorAll(".note-section").forEach((sec) => {
       const h = sec.querySelector(".note-section-h");
       if (h) out.push(h.textContent.trim());
       sec.querySelectorAll(".note-line").forEach((ln) => {
-        out.push("  " + ln.textContent.replace(/\s+/g, " ").trim());
+        out.push(ln.textContent.replace(/\s+/g, " ").trim());
       });
       out.push("");
     });
@@ -760,9 +785,16 @@
         META_02: "None",
         META_03: "2026-12-12",
         META_04: "09:30",
+        META_07: "Urinary retention",
+        META_08: "Urinary retention",
         CORE_02: "Written",
         CORE_03: "Performed",
         SED_01: "moderate sedation",
+        STD_01: "None",
+        STD_02: "Cystostomy tube placement under moderate sedation.",
+        STD_03: "Dark, cloudy urine returned.",
+        STD_04: "None",
+        STD_05: "Minimal",
         DET_01: "simple",
         DET_02: "Foley",
         DET_03: "24 Fr",
@@ -779,6 +811,16 @@
         META_02: "None",
         META_03: "2026-12-12",
         META_04: "09:30",
+        META_07: "Urinary retention",
+        META_08: "Urinary retention",
+        CORE_01: "Acute urinary retention",
+        CORE_02: "Written",
+        CORE_03: "Performed",
+        STD_01: "None",
+        STD_02: "Urethral catheter insertion.",
+        STD_03: "Clear yellow urine returned.",
+        STD_04: "Foley catheter",
+        STD_05: "Minimal",
         UCIN_01: "Retention",
         UCIN_02: "Indwelling",
         UCIN_03: "Sterile",
