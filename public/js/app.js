@@ -26,9 +26,32 @@
 
   const $ = (id) => document.getElementById(id);
   let proc = null;
+  let selectedCat = null;
   let v = {};
   let counts = {};
-  let view = "picker"; // picker | form
+  let view = "categories"; // categories | procedures | form
+
+  /** Stable category order from SmartForm data (12 cats; Epic video ~16 — ask Michael if more needed). */
+  function categoryList() {
+    const seen = [];
+    const set = new Set();
+    for (const p of D.p) {
+      if (!set.has(p[1])) {
+        set.add(p[1]);
+        seen.push(p[1]);
+      }
+    }
+    return seen;
+  }
+
+  function procsInCategory(cat, q) {
+    const query = (q || "").trim().toLowerCase();
+    return D.p.filter((p) => {
+      if (p[1] !== cat) return false;
+      if (!query) return true;
+      return (p[2] + " " + p[0] + " " + p[1]).toLowerCase().includes(query);
+    });
+  }
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -241,7 +264,10 @@
   function updateNote() {
     const noteEl = $("note");
     if (!proc) {
-      noteEl.textContent = "Select a procedure to begin documentation.";
+      noteEl.textContent =
+        view === "procedures"
+          ? "Select a procedure in this category to begin documentation."
+          : "Select a category, then a procedure, to begin documentation.";
       noteEl.classList.add("placeholder");
       $("btn-copy").disabled = true;
       $("progress-label").textContent = "0 of 0 visible fields documented";
@@ -318,32 +344,67 @@
     $("progress-bar").style.width = (total ? (done / total) * 100 : 0) + "%";
   }
 
-  function renderPicker() {
+  function renderCategories() {
     const q = ($("search").value || "").trim().toLowerCase();
-    const cats = {};
-    for (const p of D.p) {
-      if (q && !(p[2] + " " + p[0] + " " + p[1]).toLowerCase().includes(q)) continue;
-      (cats[p[1]] = cats[p[1]] || []).push(p);
-    }
+    const cats = categoryList().filter((c) => {
+      if (!q) return true;
+      if (c.toLowerCase().includes(q)) return true;
+      return procsInCategory(c, q).length > 0;
+    });
     $("picker-view").innerHTML =
-      `<div class="proc-grid-head"><div><h1 class="form-title">Procedures</h1><p class="form-sub">Select a procedure to open NoteWriter (Epic Proc Doc workflow).</p></div></div>` +
-      Object.keys(cats)
+      `<div class="proc-grid-head"><div><h1 class="form-title">Select Procedures</h1><p class="form-sub">Choose a category (Epic Proc Doc step 1 of 2).</p></div></div>` +
+      `<div class="cat-grid">${cats
         .map((cat) => {
-          return `<div class="cat-block"><h3>${esc(cat)}</h3><div class="proc-grid">${cats[cat]
-            .map(
-              (p) =>
-                `<button type="button" class="proc-tile" data-pick="${esc(p[0])}"><span class="name">${esc(
-                  p[2]
-                )}</span><span class="meta">${esc(p[0])}</span></button>`
-            )
-            .join("")}</div></div>`;
+          const n = procsInCategory(cat).length;
+          return `<button type="button" class="cat-tile" data-cat="${esc(cat)}"><span class="name">${esc(
+            cat
+          )}</span><span class="meta">${n} procedure${n === 1 ? "" : "s"}</span></button>`;
         })
-        .join("") || `<p class="form-sub">No procedures match.</p>`;
+        .join("")}</div>` +
+      (cats.length ? "" : `<p class="form-sub">No categories match.</p>`);
+  }
+
+  function renderProcedurePicker() {
+    const q = ($("search").value || "").trim();
+    const list = procsInCategory(selectedCat, q);
+    $("picker-view").innerHTML =
+      `<div class="proc-grid-head"><div><h1 class="form-title">${esc(
+        selectedCat
+      )}</h1><p class="form-sub">Select the exact procedure to open documentation (step 2 of 2).</p></div></div>` +
+      `<div class="proc-grid">${list
+        .map(
+          (p) =>
+            `<button type="button" class="proc-tile" data-pick="${esc(p[0])}"><span class="name">${esc(
+              p[2]
+            )}</span><span class="meta">${esc(p[0])}</span></button>`
+        )
+        .join("")}</div>` +
+      (list.length ? "" : `<p class="form-sub">No procedures match.</p>`);
+  }
+
+  function renderPicker() {
+    if (view === "procedures" && selectedCat) renderProcedurePicker();
+    else renderCategories();
   }
 
   function renderProcList() {
     const q = ($("search").value || "").trim().toLowerCase();
-    const list = D.p.filter((p) => !q || (p[2] + " " + p[0] + " " + p[1]).toLowerCase().includes(q));
+    if (view === "categories" || (!selectedCat && view !== "form" && view !== "procedures")) {
+      $("proc-list").innerHTML = categoryList()
+        .filter((c) => !q || c.toLowerCase().includes(q) || procsInCategory(c, q).length)
+        .map(
+          (cat) =>
+            `<button type="button" data-cat-nav="${esc(cat)}" class="${
+              selectedCat === cat ? "active" : ""
+            }">${esc(cat)}<span class="cat">${procsInCategory(cat).length} procedures</span></button>`
+        )
+        .join("");
+      return;
+    }
+    const cat = selectedCat || (proc && proc[1]);
+    const list = cat
+      ? procsInCategory(cat, q)
+      : D.p.filter((p) => !q || (p[2] + " " + p[0] + " " + p[1]).toLowerCase().includes(q));
     $("proc-list").innerHTML = list
       .map(
         (p) =>
@@ -354,25 +415,48 @@
       .join("");
   }
 
+  function syncChrome() {
+    const onForm = view === "form";
+    const onPick = view === "categories" || view === "procedures";
+    $("picker-view").classList.toggle("hide", !onPick);
+    $("form-view").classList.toggle("hide", !onForm);
+    $("btn-back").hidden = view === "categories";
+    $("btn-reset").hidden = !onForm;
+    $("btn-sample").hidden = !onForm || !proc || (proc[0] !== "UCIN" && proc[0] !== "CYSST");
+    $("tab-form").disabled = !onForm;
+    document.querySelector('.tab[data-tab="procedures"]').classList.toggle("active", onPick);
+    $("tab-form").classList.toggle("active", onForm);
+    if (view === "categories") $("action-title").textContent = "Select a category";
+    else if (view === "procedures") $("action-title").textContent = selectedCat || "Select a procedure";
+    else if (proc) $("action-title").textContent = proc[2].toUpperCase();
+    $("btn-back").textContent =
+      view === "form" ? "← Procedures" : view === "procedures" ? "← Categories" : "← Back";
+  }
+
   function setView(next) {
     view = next;
-    $("picker-view").classList.toggle("hide", view !== "picker");
-    $("form-view").classList.toggle("hide", view !== "form");
-    $("btn-back").hidden = view !== "form";
-    $("btn-reset").hidden = view !== "form";
-    $("btn-sample").hidden = view !== "form" || !proc || (proc[0] !== "UCIN" && proc[0] !== "CYSST");
-    $("tab-form").disabled = view !== "form";
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === (view === "form" ? undefined : "procedures") || (view === "form" && t.id === "tab-form")));
-    document.querySelector('.tab[data-tab="procedures"]').classList.toggle("active", view === "picker");
-    $("tab-form").classList.toggle("active", view === "form");
-    if (view === "picker") {
-      $("action-title").textContent = "Select a procedure";
+    if (view === "categories") {
+      selectedCat = null;
       proc = null;
-      renderPicker();
+      v = {};
+      counts = {};
+      renderCategories();
+      updateNote();
+    } else if (view === "procedures") {
+      proc = null;
+      v = {};
+      counts = {};
+      renderProcedurePicker();
       updateNote();
     }
+    syncChrome();
     renderProcList();
-    window.dispatchEvent(new CustomEvent("procdoc:view", { detail: { view, proc } }));
+    window.dispatchEvent(new CustomEvent("procdoc:view", { detail: { view, proc, category: selectedCat } }));
+  }
+
+  function openCategory(cat) {
+    selectedCat = cat;
+    setView("procedures");
   }
 
   function openProc(code, { force } = {}) {
@@ -382,19 +466,14 @@
       if (!confirm("Switch procedure and discard current entries?")) return;
     }
     proc = next;
+    selectedCat = next[1];
     v = {};
     counts = {};
     view = "form";
-    $("picker-view").classList.add("hide");
-    $("form-view").classList.remove("hide");
-    $("btn-back").hidden = false;
-    $("btn-reset").hidden = false;
-    document.querySelector('.tab[data-tab="procedures"]').classList.remove("active");
-    $("tab-form").disabled = false;
-    $("tab-form").classList.add("active");
+    syncChrome();
     renderForm();
     renderProcList();
-    window.dispatchEvent(new CustomEvent("procdoc:view", { detail: { view, proc } }));
+    window.dispatchEvent(new CustomEvent("procdoc:view", { detail: { view, proc, category: selectedCat } }));
   }
 
   function loadSample() {
@@ -434,28 +513,49 @@
   // Events
   $("search").addEventListener("input", () => {
     renderProcList();
-    if (view === "picker") renderPicker();
+    if (view === "categories" || view === "procedures") renderPicker();
   });
 
   $("proc-list").addEventListener("click", (e) => {
+    const catBtn = e.target.closest("[data-cat-nav]");
+    if (catBtn) {
+      openCategory(catBtn.dataset.catNav);
+      return;
+    }
     const b = e.target.closest("[data-proc]");
     if (b) openProc(b.dataset.proc);
   });
 
   $("picker-view").addEventListener("click", (e) => {
+    const cat = e.target.closest("[data-cat]");
+    if (cat) {
+      openCategory(cat.dataset.cat);
+      return;
+    }
     const b = e.target.closest("[data-pick]");
     if (b) openProc(b.dataset.pick);
   });
 
   $("btn-back").addEventListener("click", () => {
-    if (Object.keys(v).length && !confirm("Leave this procedure and discard entries?")) return;
-    v = {};
-    counts = {};
-    setView("picker");
+    if (view === "form") {
+      if (Object.keys(v).length && !confirm("Leave this procedure and discard entries?")) return;
+      v = {};
+      counts = {};
+      proc = null;
+      setView(selectedCat ? "procedures" : "categories");
+      return;
+    }
+    if (view === "procedures") setView("categories");
   });
 
   document.querySelector('.tab[data-tab="procedures"]').addEventListener("click", () => {
-    if (view === "form") $("btn-back").click();
+    if (view === "form") {
+      if (Object.keys(v).length && !confirm("Leave this procedure and discard entries?")) return;
+      v = {};
+      counts = {};
+      proc = null;
+    }
+    setView("categories");
   });
 
   $("form").addEventListener("click", (e) => {
@@ -527,11 +627,13 @@
   const params = new URLSearchParams(location.search);
   const deepProc = params.get("proc");
   if (deepProc) openProc(deepProc, { force: true });
-  else setView("picker");
+  else setView("categories");
 
   window.ProcDoc = {
     getProcedure: () => proc,
     getView: () => view,
+    getCategory: () => selectedCat,
     openProc,
+    openCategory,
   };
 })();

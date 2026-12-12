@@ -14,15 +14,34 @@
 | Pane | Epic analogue | Contents |
 |------|---------------|----------|
 | **Left** | Patient / activity context | Demo patient demographics; chart links (Procedures / Providers / Diagnosis with red required dots); searchable procedure list |
-| **Center** | NoteWriter | Procedure grid → selected procedure form with dense toggle groups |
+| **Center** | NoteWriter | **Category buttons** → procedure list within category → documentation form |
 | **Right** | Create Note / **My Note** | Live prose preview generated from form clicks |
 
-### Workflow (from Cystostomy video)
+### Workflow (Epic Proc Doc — Michael UX correction)
 
-1. Land on **Procedures** grid (empty My Note).
-2. Click a procedure (e.g. **Cystostomy**) → center becomes the documentation form.
-3. Click toggle/pill options (sedation, complexity, catheter type/size, attempts, urine color, post-procedure).
-4. **My Note** appends lines immediately (e.g. `Anesthesia: Moderate sedation`, `Urine character: Dark red`).
+1. Land on **Select Procedures**: show **category buttons only** (one button per category — not a flat grid of every procedure).
+2. Click a **category** (e.g. Catheter) → show **exact procedures** in that category.
+3. Click the **procedure** (e.g. Cystostomy) → load the documentation form; fields cascade from that procedure’s module list.
+4. Click toggle/pill options; **My Note** updates immediately (e.g. `Sedation type: Moderate sedation`).
+
+### Category list (from SmartForm data — source of truth)
+
+Mock uses the **12** categories already present on procedures in `PROC_DOC_DATA` (not invented). Michael referenced ~16 Epic buttons; confirm whether Epic has additional categories to add beyond this set:
+
+| # | Category | Example procedures |
+|---|----------|-------------------|
+| 1 | Catheter | Cystostomy, urethral catheter insertion/exchange/removal, … |
+| 2 | Endoscopy | Flexible/rigid cystoscopy, stent removal, bladder biopsy, … |
+| 3 | Urethra | Dilation, meatal dilation, meatotomy |
+| 4 | Voiding | PVR, uroflow, urodynamics, … |
+| 5 | Ultrasound | Renal, bladder, TRUS, scrotal, penile Doppler |
+| 6 | Prostate | Biopsy variants, fiducials, spacer |
+| 7 | BPH | PUL, water vapor, temporary implant |
+| 8 | Reproductive | Vasectomy, circumcision, hydrocele aspiration, … |
+| 9 | Sexual medicine | ICI teaching, priapism, Peyronie injection, … |
+| 10 | Oncology | BCG, intravesical chemo, ADT |
+| 11 | Functional | PTNS, SNM, pessary, bulking |
+| 12 | Minor procedures | Skin lesion biopsy, wart treatment, I&D, suture removal, … |
 
 ### Chrome details to preserve
 
@@ -81,9 +100,9 @@ Modules: `HDR` · `SEDATION` · `PROCDET` · `POSTPROC` · `COMMENTS` (self-cont
 
 Full tuples live in `public/js/data.js` (`PROC_DOC_DATA.p` procedures, `.f` fields).
 
-### Procedure catalog (categories)
+### Procedure catalog
 
-Catheter, Endoscopy, Urethra, Voiding, Ultrasound, Prostate, BPH, Reproductive, Sexual medicine, Oncology, Functional, Minor procedures — **66** entries including featured Cystostomy.
+**66** procedures (including featured Cystostomy) under the **12 categories** above. Form questions are procedure-specific (modules on each procedure row in `data.js`), cascading only after the procedure is chosen.
 
 ---
 
@@ -108,8 +127,9 @@ Hosting: Cloudflare Workers + assets + KV — see repo `docs/deploy.md`.
 
 ## 5. Open questions for Michael
 
-1. Confirm **Cystostomy** field set (sedation / complexity / Foley / Fr / attempts / urine / post-proc) vs full CORE+CATH library — trim for go-live?
-2. Should **My Note** use sentence macros (UCIN sample prose) everywhere, or label:value lines only?
-3. CPT / charge capture: mock “View Charges” is placeholder — which procedures need linked charges?
-4. Any procedures in the 65-list to **exclude** from phase 1 Epic build?
-5. Who is the Epic builder contact, and should sticky-note review stay open during build or freeze after sign-off?
+1. Epic shows ~**16** category buttons; SmartForm data has **12**. Which additional categories (if any) should we add?
+2. Confirm **Cystostomy** field set vs shared CORE+CATH library for other catheter procedures — trim for go-live?
+3. Should **My Note** use sentence macros (UCIN sample prose) everywhere, or label:value lines only?
+4. CPT / charge capture: mock “View Charges” is placeholder — which procedures need linked charges?
+5. Any procedures to **exclude** from phase 1 Epic build?
+6. Who is the Epic builder contact, and should sticky-note review stay open during build or freeze after sign-off?
