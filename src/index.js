@@ -41,6 +41,9 @@ function normalizeNote(input, existing) {
 
   const author = String(input.author ?? existing?.author ?? "").trim().slice(0, 120);
   const anchor = input.anchor || existing?.anchor || {};
+  const fieldId = anchor.fieldId ? String(anchor.fieldId).trim().slice(0, 80) : "";
+  if (!fieldId) throw new Error("Sticky notes must be tied to a form field (fieldId required)");
+
   const xPct = Number(anchor.xPct);
   const yPct = Number(anchor.yPct);
   if (!Number.isFinite(xPct) || !Number.isFinite(yPct)) {
@@ -58,7 +61,7 @@ function normalizeNote(input, existing) {
       pane: String(anchor.pane || "center").slice(0, 40),
       procedureCode: anchor.procedureCode ? String(anchor.procedureCode).slice(0, 40) : null,
       procedureName: anchor.procedureName ? String(anchor.procedureName).slice(0, 120) : null,
-      fieldId: anchor.fieldId ? String(anchor.fieldId).slice(0, 80) : null,
+      fieldId,
       fieldLabel: anchor.fieldLabel ? String(anchor.fieldLabel).slice(0, 160) : null,
       section: anchor.section ? String(anchor.section).slice(0, 160) : null,
       xPct: Math.min(1, Math.max(0, xPct)),
@@ -78,6 +81,182 @@ async function listNotes(env) {
   return notes;
 }
 
+function csvEscape(value) {
+  const s = String(value ?? "");
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function notesToCsv(notes) {
+  const headers = [
+    "id",
+    "createdAt",
+    "updatedAt",
+    "author",
+    "procedureCode",
+    "procedureName",
+    "section",
+    "fieldId",
+    "fieldLabel",
+    "comment",
+    "xPct",
+    "yPct",
+    "pane",
+    "clientId",
+  ];
+  const rows = [headers.join(",")];
+  for (const n of notes) {
+    const a = n.anchor || {};
+    rows.push(
+      [
+        n.id,
+        n.createdAt,
+        n.updatedAt,
+        n.author,
+        a.procedureCode,
+        a.procedureName,
+        a.section,
+        a.fieldId,
+        a.fieldLabel,
+        n.text,
+        a.xPct,
+        a.yPct,
+        a.pane,
+        n.clientId,
+      ]
+        .map(csvEscape)
+        .join(",")
+    );
+  }
+  return rows.join("\n") + "\n";
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let i = 0;
+  let field = "";
+  let row = [];
+  let inQuotes = false;
+  const pushField = () => {
+    row.push(field);
+    field = "";
+  };
+  const pushRow = () => {
+    if (row.length === 1 && row[0] === "" && rows.length === 0) {
+      row = [];
+      return;
+    }
+    rows.push(row);
+    row = [];
+  };
+  while (i < text.length) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 2;
+          continue;
+        }
+        inQuotes = false;
+        i++;
+        continue;
+      }
+      field += c;
+      i++;
+      continue;
+    }
+    if (c === '"') {
+      inQuotes = true;
+      i++;
+      continue;
+    }
+    if (c === ",") {
+      pushField();
+      i++;
+      continue;
+    }
+    if (c === "\n") {
+      pushField();
+      pushRow();
+      i++;
+      continue;
+    }
+    if (c === "\r") {
+      i++;
+      continue;
+    }
+    field += c;
+    i++;
+  }
+  if (field.length || row.length) {
+    pushField();
+    pushRow();
+  }
+  return rows.filter((r) => r.some((cell) => String(cell).trim() !== ""));
+}
+
+function rowToNote(headers, cells) {
+  const get = (name) => {
+    const idx = headers.indexOf(name);
+    return idx >= 0 ? String(cells[idx] ?? "").trim() : "";
+  };
+  const fieldId = get("fieldId");
+  const comment = get("comment") || get("text");
+  if (!fieldId || !comment) return null;
+  const xRaw = get("xPct");
+  const yRaw = get("yPct");
+  const xPct = xRaw === "" ? 0.5 : Number(xRaw);
+  const yPct = yRaw === "" ? 0.5 : Number(yRaw);
+  const id = get("id") || crypto.randomUUID();
+  const now = new Date().toISOString();
+  return {
+    id,
+    text: comment.slice(0, 4000),
+    author: (get("author") || "Anonymous").slice(0, 120),
+    createdAt: get("createdAt") || now,
+    updatedAt: get("updatedAt") || now,
+    clientId: get("clientId") || null,
+    anchor: {
+      pane: get("pane") || "center",
+      procedureCode: get("procedureCode") || null,
+      procedureName: get("procedureName") || null,
+      fieldId: fieldId.slice(0, 80),
+      fieldLabel: get("fieldLabel") || null,
+      section: get("section") || null,
+      xPct: Number.isFinite(xPct) ? Math.min(1, Math.max(0, xPct)) : 0.5,
+      yPct: Number.isFinite(yPct) ? Math.min(1, Math.max(0, yPct)) : 0.5,
+    },
+  };
+}
+
+async function importCsv(env, bodyText, { replace }) {
+  const rows = parseCsv(bodyText);
+  if (!rows.length) throw new Error("CSV is empty");
+  const headers = rows[0].map((h) => String(h).trim());
+  if (!headers.includes("fieldId") || !(headers.includes("comment") || headers.includes("text"))) {
+    throw new Error("CSV must include fieldId and comment columns");
+  }
+  const notes = [];
+  for (const cells of rows.slice(1)) {
+    const note = rowToNote(headers, cells);
+    if (note) notes.push(note);
+  }
+  if (!notes.length) throw new Error("No valid sticky rows found (need fieldId + comment)");
+
+  if (replace) {
+    const existing = await listNotes(env);
+    for (const n of existing) {
+      await env.NOTES.delete(NOTE_PREFIX + n.id);
+    }
+  }
+
+  for (const note of notes) {
+    await env.NOTES.put(NOTE_PREFIX + note.id, JSON.stringify(note));
+  }
+  return notes;
+}
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -88,6 +267,45 @@ async function handleApi(request, env) {
 
   if (path === "/api/health") {
     return json({ ok: true, service: "urology-proc-doc" });
+  }
+
+  if (path === "/api/notes.csv" && (request.method === "GET" || request.method === "HEAD")) {
+    const notes = request.method === "HEAD" ? [] : await listNotes(env);
+    const csv = request.method === "HEAD" ? "" : notesToCsv(notes);
+    return new Response(csv, {
+      status: 200,
+      headers: {
+        ...CORS,
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="urology-proc-doc-sticky-notes.csv"',
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  if (path === "/api/notes/import" && request.method === "POST") {
+    const contentType = request.headers.get("content-type") || "";
+    let bodyText = "";
+    let replace = url.searchParams.get("replace") === "1";
+    try {
+      if (contentType.includes("multipart/form-data")) {
+        const form = await request.formData();
+        const file = form.get("file") || form.get("csv");
+        if (!file) return bad("Upload a CSV file as 'file'");
+        bodyText = await file.text();
+        if (form.get("replace") === "1" || form.get("replace") === "true") replace = true;
+      } else {
+        bodyText = await request.text();
+      }
+    } catch {
+      return bad("Could not read CSV body");
+    }
+    try {
+      const notes = await importCsv(env, bodyText, { replace });
+      return json({ ok: true, imported: notes.length, replace, notes }, 200);
+    } catch (err) {
+      return bad(err.message || "Import failed");
+    }
   }
 
   if (path === "/api/notes" && request.method === "GET") {

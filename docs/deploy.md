@@ -54,8 +54,12 @@ After deploy, share the `*.workers.dev` URL (or custom domain) with testers. Sti
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/api/notes` | List all suggestions |
+| GET | `/api/notes.csv` | Download sticky log as CSV (field, author, time, comment) |
+| POST | `/api/notes/import` | Re-upload CSV (`multipart file` or raw text); `?replace=1` replaces all |
 | POST | `/api/notes` | Create note `{ text, author?, anchor, clientId? }` |
 | PUT | `/api/notes/:id` | Update text/author/anchor |
 | DELETE | `/api/notes/:id` | Remove note |
 
-Anchor fields: `pane`, `procedureCode`, `procedureName`, `fieldId`, `fieldLabel`, `section`, `xPct`, `yPct`.
+Anchor fields: `pane`, `procedureCode`, `procedureName`, `fieldId` (**required**), `fieldLabel`, `section`, `xPct`, `yPct`.
+
+CSV columns: `id, createdAt, updatedAt, author, procedureCode, procedureName, section, fieldId, fieldLabel, comment, xPct, yPct, pane, clientId`.
